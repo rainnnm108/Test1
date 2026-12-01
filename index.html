@@ -23,13 +23,13 @@
   }
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); line-height: 1.45; }
-  .container { max-width: 1020px; margin: 0 auto; }
+  .container { max-width: 1040px; margin: 0 auto; }
   header { margin-bottom: 16px; }
   h1 { font-size: 1.35rem; margin: 0 0 4px 0; color: var(--primary-dark); }
   p.subtitle { margin: 0; font-size: 0.88rem; color: var(--muted); }
 
   .grid-2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
-  @media (min-width: 820px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 840px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
 
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); margin-bottom: 14px; }
   .card h2 { font-size: 1.02rem; margin: 0 0 10px 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -39,18 +39,26 @@
   .pill-pm { background: var(--pm-bg); color: var(--pm-color); }
 
   .ot-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px; background: #fcfcfd; }
+  .ot-top { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
+  .sub-session { border-radius: 8px; padding: 8px; margin-top: 6px; border: 1px solid var(--border); }
+  .sub-am { background: #f0f9ff; border-color: #bae6fd; }
+  .sub-pm { background: #fffbeb; border-color: #fde68a; }
+  .sub-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; font-size: 0.84rem; font-weight: 700; }
+
   .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
   .row:last-child { margin-bottom: 0; }
   input[type="text"], input[type="time"], select {
-    padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.86rem; background: #fff; color: var(--text);
+    padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem; background: #fff; color: var(--text);
   }
   input[type="text"] { flex: 1; min-width: 120px; }
   input[type="time"] { width: auto; }
 
-  .pref-grid { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 6px; }
+  .pref-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
   @media (min-width: 540px) { .pref-grid { grid-template-columns: 1fr 1fr; } }
-  .pref-field { display: flex; flex-direction: column; gap: 3px; font-size: 0.78rem; color: var(--muted); }
-  .pref-field select { font-size: 0.84rem; padding: 6px 8px; }
+  .pref-field { display: flex; flex-direction: column; gap: 2px; font-size: 0.76rem; color: var(--muted); }
+  .pref-field select { font-size: 0.82rem; padding: 5px 7px; }
+
+  .chk-label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; font-weight: 600; color: var(--pm-color); cursor: pointer; }
 
   button {
     cursor: pointer; border: none; border-radius: 8px; padding: 7px 12px; font-size: 0.86rem; font-weight: 600; transition: 0.15s;
@@ -102,21 +110,21 @@
 <div class="container">
   <header>
     <h1>OT Assistant AM / PM Slot Allocator</h1>
-    <p class="subtitle">Therapist active hours • Consolidated single-visit blocks ending on :00, :15, :30, :45 • Start & end assistant preferences • Combined AM + PM export</p>
+    <p class="subtitle">Separate AM & PM windows for Therapists and Assistants • Start/end assistant preferences per session • Optional PM opt-out per OT • Combined team export</p>
   </header>
 
   <div class="grid-2">
-    <!-- 1. Therapists (with Start/End Time + Start/End Assistant Preferences) -->
+    <!-- 1. Therapists (Separate AM & PM) -->
     <div class="card">
       <h2>
-        <span>1. Occupational Therapists & Preferences</span>
+        <span>1. Occupational Therapists (AM & PM)</span>
         <button class="btn-add" onclick="addOT()">+ Add OT</button>
       </h2>
-      <p class="hint">Set each OT's available time window and optionally require a specific assistant at the start or end of their active window. Assistants don't have to visit every OT.</p>
+      <p class="hint">Set AM and PM windows separately, choose start/end assistants per session, or check "No PM needed" if an OT doesn't need PM assistant help.</p>
       <div id="otList"></div>
     </div>
 
-    <!-- 2. Assistants (AM & PM) -->
+    <!-- 2. Assistants (Separate AM & PM) -->
     <div class="card">
       <h2><span>2. Assistants (AM & PM Sessions)</span></h2>
 
@@ -158,9 +166,27 @@
 
 <script>
   let ots = [
-    { id: "ot1", name: "OT 1 (Ward A)", start: "09:15", end: "17:00", startAsstId: "", endAsstId: "" },
-    { id: "ot2", name: "OT 2 (Ward B)", start: "09:15", end: "17:00", startAsstId: "", endAsstId: "" },
-    { id: "ot3", name: "OT 3 (Ward C)", start: "09:15", end: "17:00", startAsstId: "", endAsstId: "" }
+    {
+      id: "ot1",
+      name: "OT 1 (Ward A)",
+      amStart: "09:15", amEnd: "12:30", amStartAsstId: "", amEndAsstId: "",
+      noPm: false,
+      pmStart: "14:00", pmEnd: "17:00", pmStartAsstId: "", pmEndAsstId: ""
+    },
+    {
+      id: "ot2",
+      name: "OT 2 (Ward B)",
+      amStart: "09:15", amEnd: "12:30", amStartAsstId: "", amEndAsstId: "",
+      noPm: false,
+      pmStart: "14:00", pmEnd: "17:00", pmStartAsstId: "", pmEndAsstId: ""
+    },
+    {
+      id: "ot3",
+      name: "OT 3 (Ward C)",
+      amStart: "09:15", amEnd: "12:30", amStartAsstId: "", amEndAsstId: "",
+      noPm: true,
+      pmStart: "14:00", pmEnd: "17:00", pmStartAsstId: "", pmEndAsstId: ""
+    }
   ];
 
   let amAssistants = [
@@ -194,10 +220,6 @@
     return Math.floor(m / 15) * 15;
   }
 
-  function allAssistants() {
-    return [...amAssistants, ...pmAssistants];
-  }
-
   function escapeHtml(str) {
     return String(str)
       .replace(/&/g, "&amp;")
@@ -207,32 +229,74 @@
   }
 
   function renderAllInputs() {
-    const assts = allAssistants();
-
     document.getElementById("otList").innerHTML = ots.map((ot, i) => `
       <div class="ot-box">
-        <div class="row">
+        <div class="ot-top">
           <input type="text" value="${escapeHtml(ot.name)}" placeholder="OT Name / Ward" onchange="ots[${i}].name=this.value.trim() || 'OT ${i+1}'">
-          <input type="time" value="${ot.start}" onchange="ots[${i}].start=this.value" title="OT Start Time">
-          <span>–</span>
-          <input type="time" value="${ot.end}" onchange="ots[${i}].end=this.value" title="OT End Time">
           <button class="btn-del" onclick="removeOT(${i})" title="Remove OT">✕</button>
         </div>
-        <div class="pref-grid">
-          <label class="pref-field">
-            <span>Starting slot assistant</span>
-            <select onchange="ots[${i}].startAsstId=this.value">
-              <option value="">Any assistant</option>
-              ${assts.map(a => `<option value="${a.id}" ${ot.startAsstId === a.id ? "selected" : ""}>${escapeHtml(a.name)} (${a.session})</option>`).join("")}
-            </select>
-          </label>
-          <label class="pref-field">
-            <span>Ending slot assistant</span>
-            <select onchange="ots[${i}].endAsstId=this.value">
-              <option value="">Any assistant</option>
-              ${assts.map(a => `<option value="${a.id}" ${ot.endAsstId === a.id ? "selected" : ""}>${escapeHtml(a.name)} (${a.session})</option>`).join("")}
-            </select>
-          </label>
+
+        <div class="sub-session sub-am">
+          <div class="sub-head">
+            <span><span class="pill pill-am">AM</span> Window</span>
+            <div>
+              <input type="time" value="${ot.amStart}" onchange="ots[${i}].amStart=this.value">
+              <span>–</span>
+              <input type="time" value="${ot.amEnd}" onchange="ots[${i}].amEnd=this.value">
+            </div>
+          </div>
+          <div class="pref-grid">
+            <label class="pref-field">
+              <span>AM starting slot assistant</span>
+              <select onchange="ots[${i}].amStartAsstId=this.value">
+                <option value="">Any AM assistant</option>
+                ${amAssistants.map(a => `<option value="${a.id}" ${ot.amStartAsstId === a.id ? "selected" : ""}>${escapeHtml(a.name)}</option>`).join("")}
+              </select>
+            </label>
+            <label class="pref-field">
+              <span>AM ending slot assistant</span>
+              <select onchange="ots[${i}].amEndAsstId=this.value">
+                <option value="">Any AM assistant</option>
+                ${amAssistants.map(a => `<option value="${a.id}" ${ot.amEndAsstId === a.id ? "selected" : ""}>${escapeHtml(a.name)}</option>`).join("")}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="sub-session sub-pm">
+          <div class="sub-head">
+            <span><span class="pill pill-pm">PM</span> Window</span>
+            <label class="chk-label">
+              <input type="checkbox" ${ot.noPm ? "checked" : ""} onchange="ots[${i}].noPm=this.checked; renderAllInputs();">
+              No PM assistant needed
+            </label>
+          </div>
+          ${ot.noPm
+            ? `<div class="hint" style="margin:2px 0 0 0;">Excluded from PM assistant allocation.</div>`
+            : `
+              <div class="row" style="margin-bottom:6px;">
+                <input type="time" value="${ot.pmStart}" onchange="ots[${i}].pmStart=this.value">
+                <span>–</span>
+                <input type="time" value="${ot.pmEnd}" onchange="ots[${i}].pmEnd=this.value">
+              </div>
+              <div class="pref-grid">
+                <label class="pref-field">
+                  <span>PM starting slot assistant</span>
+                  <select onchange="ots[${i}].pmStartAsstId=this.value">
+                    <option value="">Any PM assistant</option>
+                    ${pmAssistants.map(a => `<option value="${a.id}" ${ot.pmStartAsstId === a.id ? "selected" : ""}>${escapeHtml(a.name)}</option>`).join("")}
+                  </select>
+                </label>
+                <label class="pref-field">
+                  <span>PM ending slot assistant</span>
+                  <select onchange="ots[${i}].pmEndAsstId=this.value">
+                    <option value="">Any PM assistant</option>
+                    ${pmAssistants.map(a => `<option value="${a.id}" ${ot.pmEndAsstId === a.id ? "selected" : ""}>${escapeHtml(a.name)}</option>`).join("")}
+                  </select>
+                </label>
+              </div>
+            `
+          }
         </div>
       </div>
     `).join("");
@@ -271,10 +335,9 @@
     ots.push({
       id: "ot_" + Date.now() + "_" + idx,
       name: `OT ${idx}`,
-      start: "09:15",
-      end: "17:00",
-      startAsstId: "",
-      endAsstId: ""
+      amStart: "09:15", amEnd: "12:30", amStartAsstId: "", amEndAsstId: "",
+      noPm: false,
+      pmStart: "14:00", pmEnd: "17:00", pmStartAsstId: "", pmEndAsstId: ""
     });
     renderAllInputs();
   }
@@ -300,39 +363,29 @@
 
   function removeAsst(session, i) {
     const arr = session === "AM" ? amAssistants : pmAssistants;
+    const removedId = arr[i].id;
     arr.splice(i, 1);
+    ots.forEach(ot => {
+      if (session === "AM") {
+        if (ot.amStartAsstId === removedId) ot.amStartAsstId = "";
+        if (ot.amEndAsstId === removedId) ot.amEndAsstId = "";
+      } else {
+        if (ot.pmStartAsstId === removedId) ot.pmStartAsstId = "";
+        if (ot.pmEndAsstId === removedId) ot.pmEndAsstId = "";
+      }
+    });
     renderAllInputs();
   }
 
-  // Check if assistant is active during [start, end)
-  function isAssistantAvailable(asst, start, end) {
-    const aS = snapUp15(timeToMins(asst.start));
-    const aE = snapDown15(timeToMins(asst.end));
-    return start >= aS && end <= aE;
-  }
-
-  // Check if OT is active during [start, end)
-  function isOtAvailable(ot, start, end) {
-    const oS = snapUp15(timeToMins(ot.start));
-    const oE = snapDown15(timeToMins(ot.end));
-    return start >= oS && end <= oE;
-  }
-
-  // Build candidate blocks for each assistant:
-  // Each block has { assistantId, assistantName, session, otId, otName, start, end }
-  // Every assistant visits a given OT AT MOST ONCE per session (no bouncing back).
-  // Assistants can take fewer OTs (e.g. 1 or 2 OTs) so they don't need to travel to every OT.
-  function generateAssistantBlocks(asst, otList) {
+  // Generate candidate single-visit blocks for one assistant within a session
+  function generateAssistantBlocks(asst, sessionOts) {
     const aS = snapUp15(timeToMins(asst.start));
     const aE = snapDown15(timeToMins(asst.end));
     const totalUnits = Math.floor((aE - aS) / 15);
-    if (totalUnits <= 0 || otList.length === 0) return [[]];
+    if (totalUnits <= 0 || sessionOts.length === 0) return [[]];
 
-    // Generate partitions of totalUnits into 1..min(otList.length, totalUnits) blocks
-    // Including option to leave part of shift unassigned if needed, though filling contiguous blocks is preferred
-    const candidates = [[]]; // empty plan if assistant doesn't need to take slots
-
-    const maxBlocks = Math.min(otList.length, totalUnits);
+    const candidates = [[]]; // assistant can take 0 OTs if not needed
+    const maxBlocks = Math.min(sessionOts.length, totalUnits);
 
     function searchPartitions(posUnits, usedOtIds, currentBlocks) {
       if (posUnits === totalUnits) {
@@ -342,14 +395,13 @@
       if (currentBlocks.length >= maxBlocks) return;
 
       const remainingUnits = totalUnits - posUnits;
-      // Try block lengths in 15-min units (from full remaining down to 1 unit)
       for (let lenUnits = remainingUnits; lenUnits >= 1; lenUnits--) {
         const startM = aS + posUnits * 15;
         const endM = startM + lenUnits * 15;
 
-        for (const ot of otList) {
+        for (const ot of sessionOts) {
           if (usedOtIds.has(ot.id)) continue;
-          if (!isOtAvailable(ot, startM, endM)) continue;
+          if (startM < ot.winStart || endM > ot.winEnd) continue;
 
           usedOtIds.add(ot.id);
           currentBlocks.push({
@@ -373,8 +425,8 @@
     return candidates;
   }
 
-  // Allocate a session (AM or PM)
-  function allocateSession(asstList, sessionName) {
+  // Allocate one session (AM or PM) independently
+  function allocateSessionIndependent(asstList, rawOts, sessionName) {
     const summaries = asstList.map(a => {
       const s = snapUp15(timeToMins(a.start));
       const e = snapDown15(timeToMins(a.end));
@@ -391,23 +443,38 @@
       };
     });
 
-    const otMins = {};
-    ots.forEach(o => { otMins[o.id] = 0; });
+    const activeOts = rawOts
+      .filter(o => !(sessionName === "PM" && o.noPm))
+      .map(o => {
+        const wS = snapUp15(timeToMins(sessionName === "AM" ? o.amStart : o.pmStart));
+        const wE = snapDown15(timeToMins(sessionName === "AM" ? o.amEnd : o.pmEnd));
+        return {
+          id: o.id,
+          name: o.name,
+          winStart: wS,
+          winEnd: wE,
+          startAsstId: sessionName === "AM" ? o.amStartAsstId : o.pmStartAsstId,
+          endAsstId: sessionName === "AM" ? o.amEndAsstId : o.pmEndAsstId
+        };
+      })
+      .filter(o => o.winEnd > o.winStart);
 
-    if (summaries.length === 0 || ots.length === 0) {
-      return { asstSummaries: summaries, otMins, totalMins: 0 };
+    const otMins = {};
+    rawOts.forEach(o => { otMins[o.id] = 0; });
+
+    if (summaries.length === 0 || activeOts.length === 0) {
+      return { asstSummaries: summaries, activeOts, otMins, totalMins: 0 };
     }
 
-    const candidateLists = asstList.map(a => generateAssistantBlocks(a, ots));
+    const candidateLists = asstList.map(a => generateAssistantBlocks(a, activeOts));
 
-    // Determine OT start/end preference fulfillment and overall balance
     function evaluateChoice(chosenPlans) {
       const totals = {};
-      ots.forEach(o => { totals[o.id] = 0; });
+      activeOts.forEach(o => { totals[o.id] = 0; });
 
-      // Track earliest start and latest end assigned to each OT in this session
-      const otFirstSlot = {};
-      const otLastSlot = {};
+      // Track blocks per OT in this session
+      const blocksByOt = {};
+      activeOts.forEach(o => { blocksByOt[o.id] = []; });
 
       let totalAssignedMins = 0;
       let travelSwitches = 0;
@@ -419,38 +486,38 @@
           const dur = b.end - b.start;
           totals[b.otId] += dur;
           totalAssignedMins += dur;
+          blocksByOt[b.otId].push(b);
           allBlocks.push(b);
-
-          if (!otFirstSlot[b.otId] || b.start < otFirstSlot[b.otId].start) {
-            otFirstSlot[b.otId] = b;
-          }
-          if (!otLastSlot[b.otId] || b.end > otLastSlot[b.otId].end) {
-            otLastSlot[b.otId] = b;
-          }
         });
       });
 
-      // Preference penalty: check if OT's startAsstId or endAsstId is matched
+      // Check starting and ending slot assistant preferences for each active OT
       let prefPenalty = 0;
-      ots.forEach(ot => {
+      activeOts.forEach(ot => {
+        const otBlocks = blocksByOt[ot.id] || [];
         if (ot.startAsstId) {
-          const first = otFirstSlot[ot.id];
+          // Preferred assistant should either have the earliest block for this OT or start right at ot.winStart
+          const sortedByStart = [...otBlocks].sort((a, b) => a.start - b.start);
+          const first = sortedByStart[0];
           if (!first || first.assistantId !== ot.startAsstId) {
-            // Check if that assistant is even in this session or available at OT start
-            const inSession = asstList.some(a => a.id === ot.startAsstId);
-            if (inSession) prefPenalty += 50000;
+            prefPenalty += 250000;
+          } else if (first.start > ot.winStart) {
+            // Slight nudge if they can start right at OT window start
+            prefPenalty += (first.start - ot.winStart) * 50;
           }
         }
         if (ot.endAsstId) {
-          const last = otLastSlot[ot.id];
+          const sortedByEnd = [...otBlocks].sort((a, b) => b.end - a.end);
+          const last = sortedByEnd[0];
           if (!last || last.assistantId !== ot.endAsstId) {
-            const inSession = asstList.some(a => a.id === ot.endAsstId);
-            if (inSession) prefPenalty += 50000;
+            prefPenalty += 250000;
+          } else if (last.end < ot.winEnd) {
+            prefPenalty += (ot.winEnd - last.end) * 50;
           }
         }
       });
 
-      // Avoid two assistants helping same OT at the same time
+      // Avoid two assistants helping same OT at the exact same time
       let overlapMins = 0;
       for (let i = 0; i < allBlocks.length; i++) {
         for (let j = i + 1; j < allBlocks.length; j++) {
@@ -466,23 +533,21 @@
       const spread = Math.max(...vals) - Math.min(...vals);
       const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
       const variance = vals.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0);
-
-      // Prefer utilizing assistant capacity, keeping spread small, minimizing travel switches & overlaps
       const maxPossibleMins = summaries.reduce((acc, s) => acc + s.totalM, 0);
       const unutilizedMins = Math.max(0, maxPossibleMins - totalAssignedMins);
 
       return (
         prefPenalty +
-        spread * 8000 +
+        spread * 6000 +
         variance * 20 +
-        overlapMins * 500 +
-        unutilizedMins * 30 +
+        overlapMins * 400 +
+        unutilizedMins * 25 +
         travelSwitches * 15
       );
     }
 
     let beam = [{ plans: [], score: 0 }];
-    const BEAM_WIDTH = 300;
+    const BEAM_WIDTH = 400;
 
     for (let i = 0; i < candidateLists.length; i++) {
       const nextBeam = [];
@@ -501,7 +566,6 @@
 
     summaries.forEach((sumObj, idx) => {
       const chosen = [...(bestPlans[idx] || [])].sort((a, b) => a.start - b.start);
-      // Fill any gaps inside assistant's window with "Free / Standby"
       const filled = [];
       let cursor = sumObj.startM;
       for (const blk of chosen) {
@@ -533,7 +597,7 @@
       sumObj.slots = filled;
     });
 
-    return { asstSummaries: summaries, otMins, totalMins };
+    return { asstSummaries: summaries, activeOts, otMins, totalMins };
   }
 
   function generateAll() {
@@ -542,23 +606,16 @@
       return;
     }
 
-    const amResult = allocateSession(amAssistants, "AM");
-    const pmResult = allocateSession(pmAssistants, "PM");
+    const amResult = allocateSessionIndependent(amAssistants, ots, "AM");
+    const pmResult = allocateSessionIndependent(pmAssistants, ots, "PM");
 
-    const combinedOtMins = {};
-    ots.forEach(o => {
-      combinedOtMins[o.id] = (amResult.otMins[o.id] || 0) + (pmResult.otMins[o.id] || 0);
-    });
-
-    // Check if any requested start/end assistant preferences weren't matched
     const warnings = [];
-    const allAsstMap = {};
-    allAssistants().forEach(a => { allAsstMap[a.id] = a.name; });
+    const amMap = {};
+    amAssistants.forEach(a => { amMap[a.id] = a.name; });
+    const pmMap = {};
+    pmAssistants.forEach(a => { pmMap[a.id] = a.name; });
 
-    [
-      { res: amResult, label: "AM" },
-      { res: pmResult, label: "PM" }
-    ].forEach(({ res, label }) => {
+    function checkSessionPrefs(res, map, label) {
       const firstByOt = {};
       const lastByOt = {};
       res.asstSummaries.forEach(a => {
@@ -570,15 +627,28 @@
         });
       });
 
-      ots.forEach(ot => {
-        if (ot.startAsstId && firstByOt[ot.id] && firstByOt[ot.id].asstId !== ot.startAsstId) {
-          warnings.push(`${label}: ${ot.name} preferred ${allAsstMap[ot.startAsstId] || "specific assistant"} for starting slot, but another assistant was assigned.`);
+      res.activeOts.forEach(ot => {
+        if (ot.startAsstId) {
+          const f = firstByOt[ot.id];
+          if (!f) {
+            warnings.push(`${label}: ${ot.name} requested ${map[ot.startAsstId] || "assistant"} for starting slot, but no slot was assigned to this OT in ${label}.`);
+          } else if (f.asstId !== ot.startAsstId) {
+            warnings.push(`${label}: ${ot.name} requested ${map[ot.startAsstId] || "assistant"} for starting slot, but ${f.assistantName} started earlier (${minsToTime(f.start)}).`);
+          }
         }
-        if (ot.endAsstId && lastByOt[ot.id] && lastByOt[ot.id].asstId !== ot.endAsstId) {
-          warnings.push(`${label}: ${ot.name} preferred ${allAsstMap[ot.endAsstId] || "specific assistant"} for ending slot, but another assistant was assigned.`);
+        if (ot.endAsstId) {
+          const l = lastByOt[ot.id];
+          if (!l) {
+            warnings.push(`${label}: ${ot.name} requested ${map[ot.endAsstId] || "assistant"} for ending slot, but no slot was assigned to this OT in ${label}.`);
+          } else if (l.asstId !== ot.endAsstId) {
+            warnings.push(`${label}: ${ot.name} requested ${map[ot.endAsstId] || "assistant"} for ending slot, but ${l.assistantName} ended later (${minsToTime(l.end)}).`);
+          }
         }
       });
-    });
+    }
+
+    checkSessionPrefs(amResult, amMap, "AM");
+    checkSessionPrefs(pmResult, pmMap, "PM");
 
     document.getElementById("warningsArea").innerHTML = warnings.length
       ? warnings.map(w => `<div class="warning-box">⚠️ ${escapeHtml(w)}</div>`).join("")
@@ -594,7 +664,8 @@
     document.getElementById("otTotalsBadges").innerHTML = ots.map(o => {
       const amM = amResult.otMins[o.id] || 0;
       const pmM = pmResult.otMins[o.id] || 0;
-      return `<div class="badge"><strong>${escapeHtml(o.name)} (${o.start}–${o.end}):</strong> ${amM + pmM}m (AM ${amM}m + PM ${pmM}m)</div>`;
+      const pmNote = o.noPm ? "No PM" : `PM ${pmM}m`;
+      return `<div class="badge"><strong>${escapeHtml(o.name)}:</strong> ${amM + pmM}m (AM ${amM}m + ${pmNote})</div>`;
     }).join("");
 
     const allSummaries = [...amResult.asstSummaries, ...pmResult.asstSummaries];
@@ -666,7 +737,8 @@
     ots.forEach(o => {
       const amM = amResult.otMins[o.id] || 0;
       const pmM = pmResult.otMins[o.id] || 0;
-      lines.push(`• ${o.name} (${o.start}–${o.end}): ${amM + pmM}m (AM ${amM}m, PM ${pmM}m)`);
+      const pmStr = o.noPm ? "No PM needed" : `PM ${pmM}m`;
+      lines.push(`• ${o.name}: ${amM + pmM}m (AM ${amM}m, ${pmStr})`);
     });
 
     combinedCopyText = lines.join("\n");
