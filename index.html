@@ -3,132 +3,196 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OT Assistant Manpower & Time Slot Allocator</title>
+<title>OT Assistant AM / PM Time Slot Allocator</title>
 <style>
   :root {
     --primary: #0f766e;
     --primary-light: #ccfbf1;
     --primary-dark: #115e59;
+    --am-color: #0369a1;
+    --am-bg: #e0f2fe;
+    --pm-color: #b45309;
+    --pm-bg: #fef3c7;
     --bg: #f8fafc;
     --card: #ffffff;
     --text: #1e293b;
     --muted: #64748b;
     --border: #e2e8f0;
-    --accent: #0284c7;
+    --danger: #b91c1c;
+    --danger-bg: #fee2e2;
   }
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); line-height: 1.5; }
-  .container { max-width: 900px; margin: 0 auto; }
-  header { margin-bottom: 20px; }
-  h1 { font-size: 1.4rem; margin: 0 0 4px 0; color: var(--primary-dark); }
-  p.subtitle { margin: 0; font-size: 0.9rem; color: var(--muted); }
-  
-  .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
-  @media (min-width: 768px) { .grid { grid-template-columns: 1fr 1fr; } }
-  
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
-  .card h2 { font-size: 1.05rem; margin: 0 0 12px 0; display: flex; justify-content: space-between; align-items: center; }
-  
-  .row { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
+  body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); line-height: 1.45; }
+  .container { max-width: 980px; margin: 0 auto; }
+  header { margin-bottom: 16px; }
+  h1 { font-size: 1.35rem; margin: 0 0 4px 0; color: var(--primary-dark); }
+  p.subtitle { margin: 0; font-size: 0.88rem; color: var(--muted); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 780px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); margin-bottom: 14px; }
+  .card h2 { font-size: 1.02rem; margin: 0 0 10px 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+  .pill { font-size: 0.75rem; padding: 2px 8px; border-radius: 99px; font-weight: 700; }
+  .pill-am { background: var(--am-bg); color: var(--am-color); }
+  .pill-pm { background: var(--pm-bg); color: var(--pm-color); }
+
+  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
   input[type="text"], input[type="time"], input[type="number"], select {
-    padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; width: 100%;
+    padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.88rem; background: #fff; color: var(--text);
   }
-  input[type="time"] { width: auto; flex: 1; }
-  
+  input[type="text"] { flex: 1; min-width: 110px; }
+  input[type="time"] { width: auto; }
+
   button {
-    cursor: pointer; border: none; border-radius: 8px; padding: 8px 14px; font-size: 0.9rem; font-weight: 600; transition: 0.15s;
+    cursor: pointer; border: none; border-radius: 8px; padding: 7px 12px; font-size: 0.86rem; font-weight: 600; transition: 0.15s;
   }
-  .btn-primary { background: var(--primary); color: white; width: 100%; padding: 12px; font-size: 1rem; margin-top: 8px; }
+  .btn-primary { background: var(--primary); color: white; width: 100%; padding: 12px; font-size: 1rem; margin: 6px 0 14px 0; }
   .btn-primary:hover { background: var(--primary-dark); }
-  .btn-add { background: var(--primary-light); color: var(--primary-dark); padding: 6px 12px; font-size: 0.85rem; }
-  .btn-del { background: #fee2e2; color: #b91c1c; padding: 6px 10px; }
-  .btn-copy { background: #e0f2fe; color: #0369a1; padding: 6px 12px; font-size: 0.85rem; }
+  .btn-add { background: var(--primary-light); color: var(--primary-dark); padding: 5px 10px; font-size: 0.82rem; }
+  .btn-del { background: var(--danger-bg); color: var(--danger); padding: 6px 9px; }
+  .btn-copy { background: var(--am-bg); color: var(--am-color); padding: 6px 12px; font-size: 0.85rem; }
+
+  .hint { font-size: 0.78rem; color: var(--muted); margin: -4px 0 10px 0; }
+
+  .session-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px; background: #fcfcfd; }
+  .session-title { font-weight: 700; font-size: 0.9rem; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+
+  .rule-item {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 8px; margin-bottom: 8px;
+  }
+  .rule-label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 
   .summary-bar {
-    display: flex; flex-wrap: wrap; gap: 12px; background: var(--primary-light); color: var(--primary-dark);
-    padding: 12px 16px; border-radius: 10px; margin: 16px 0; font-weight: 600; font-size: 0.95rem;
-    justify-content: space-between;
+    display: flex; flex-wrap: wrap; gap: 10px; background: var(--primary-light); color: var(--primary-dark);
+    padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; font-weight: 600; font-size: 0.9rem; justify-content: space-between;
   }
 
-  .timeline-card { margin-top: 16px; }
-  .asst-block { margin-bottom: 20px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-  .asst-header { background: #f1f5f9; padding: 10px 14px; font-weight: 700; display: flex; justify-content: space-between; }
-  .slot-list { padding: 10px 14px; }
+  .asst-block { margin-bottom: 16px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .asst-header { background: #f1f5f9; padding: 9px 12px; font-weight: 700; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+  .slot-list { padding: 10px 12px; }
   .slot-item {
-    display: flex; justify-content: space-between; align-items: center; padding: 8px 10px;
-    border-left: 4px solid var(--primary); background: #f8fafc; margin-bottom: 8px; border-radius: 4px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 7px 10px; border-left: 4px solid var(--primary); background: #f8fafc; margin-bottom: 7px; border-radius: 4px;
   }
+  .slot-item.am-slot { border-left-color: var(--am-color); }
+  .slot-item.pm-slot { border-left-color: var(--pm-color); }
   .slot-item.unassigned { border-left-color: #94a3b8; color: var(--muted); font-style: italic; }
-  .slot-time { font-family: monospace; font-weight: 700; font-size: 0.95rem; }
-  .slot-dur { font-size: 0.8rem; background: #e2e8f0; padding: 2px 6px; border-radius: 4px; margin-left: 8px; }
 
-  .badge-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .badge { background: #f1f5f9; border: 1px solid var(--border); padding: 4px 10px; border-radius: 99px; font-size: 0.85rem; }
+  .slot-time { font-family: monospace; font-weight: 700; font-size: 0.92rem; }
+  .slot-dur { font-size: 0.78rem; background: #e2e8f0; padding: 2px 6px; border-radius: 4px; margin-left: 6px; font-family: sans-serif; font-weight: 600; }
+
+  .badge-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .badge { background: #f1f5f9; border: 1px solid var(--border); padding: 4px 10px; border-radius: 99px; font-size: 0.82rem; }
+
+  .warning-box { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 12px; }
+
+  pre.combined-preview {
+    background: #0f172a; color: #f8fafc; padding: 12px; border-radius: 10px;
+    font-size: 0.82rem; white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow-y: auto; margin: 10px 0 0 0;
+  }
 </style>
 </head>
 <body>
 
 <div class="container">
   <header>
-    <h1>OT Assistant Manpower Allocator</h1>
-    <p class="subtitle">Equally distribute OTA / HCA treatment slots across Occupational Therapists</p>
+    <h1>OT Assistant AM / PM Slot Allocator</h1>
+    <p class="subtitle">15-min aligned slots (:00, :15, :30, :45) • Separate AM & PM sessions • Custom assistant–OT time restrictions • Combined team export</p>
   </header>
 
-  <div class="grid">
-    <!-- Left Card: Therapists & Shift Settings -->
+  <div class="grid-2">
+    <!-- 1. Therapists -->
     <div class="card">
       <h2>
         <span>1. Occupational Therapists</span>
-        <button class="btn-add" onclick="addTherapist()">+ Add OT</button>
+        <button class="btn-add" onclick="addOT()">+ Add OT</button>
       </h2>
-      <div class="row">
-        <label style="font-size:0.85rem; color:var(--muted); white-space:nowrap;">Min block (mins):</label>
-        <input type="number" id="minBlock" value="15" min="5" step="5" style="width:80px;">
-        <label style="font-size:0.85rem; color:var(--muted); white-space:nowrap; margin-left:8px;">Buffer (mins):</label>
-        <input type="number" id="bufferMins" value="0" min="0" step="5" style="width:80px;">
-      </div>
+      <p class="hint">Slots snap to :00, :15, :30, :45. Approximate equal split is used when exact equal division isn't possible.</p>
       <div id="otList"></div>
     </div>
 
-    <!-- Right Card: Assistants -->
+    <!-- 2. Assistants (AM & PM) -->
     <div class="card">
-      <h2>
-        <span>2. OT Assistants (OTA / HCA)</span>
-        <button class="btn-add" onclick="addAssistant()">+ Add Assistant</button>
-      </h2>
-      <p style="font-size:0.8rem; color:var(--muted); margin-top:-6px;">Set each assistant's available ward window.</p>
-      <div id="asstList"></div>
+      <h2><span>2. Assistants (AM & PM Sessions)</span></h2>
+
+      <div class="session-box">
+        <div class="session-title">
+          <span><span class="pill pill-am">AM</span> Morning Assistants</span>
+          <button class="btn-add" onclick="addAssistant('AM')">+ Add AM</button>
+        </div>
+        <div id="amAsstList"></div>
+      </div>
+
+      <div class="session-box" style="margin-bottom:0;">
+        <div class="session-title">
+          <span><span class="pill pill-pm">PM</span> Afternoon Assistants</span>
+          <button class="btn-add" onclick="addAssistant('PM')">+ Add PM</button>
+        </div>
+        <div id="pmAsstList"></div>
+      </div>
     </div>
   </div>
 
-  <button class="btn-primary" onclick="calculateSchedule()">Generate Equal Time Slots</button>
+  <!-- 3. Restriction Rules -->
+  <div class="card">
+    <h2>
+      <span>3. Restriction Rules (Limit Specific Assistant + OT + Time Window)</span>
+      <button class="btn-add" onclick="addRule()">+ Add Restriction</button>
+    </h2>
+    <p class="hint">Block a specific assistant from helping a specific OT during a chosen time window (e.g., OTA 1 cannot help OT 2 from 09:15 to 10:15).</p>
+    <div id="ruleList"></div>
+  </div>
+
+  <button class="btn-primary" onclick="generateAll()">Generate Combined AM + PM Schedule</button>
 
   <div id="resultsArea" style="display:none;">
+    <div id="warningsArea"></div>
     <div class="summary-bar" id="summaryBar"></div>
-    <div class="card timeline-card">
+
+    <div class="card">
       <h2>
-        <span>Allocated Schedule</span>
-        <button class="btn-copy" onclick="copySchedule()">Copy for WhatsApp / Team Chat</button>
+        <span>Combined AM + PM Timetable</span>
+        <button class="btn-copy" onclick="copyCombined()">Copy Combined AM & PM</button>
       </h2>
-      <div id="otSummaryBadges" class="badge-list" style="margin-bottom:16px;"></div>
+      <div id="otTotalsBadges" class="badge-list"></div>
       <div id="scheduleOutput"></div>
+      <pre class="combined-preview" id="combinedTextPreview"></pre>
     </div>
   </div>
 </div>
 
 <script>
+  // All times represented in minutes since 00:00
+  // Slot boundaries are strictly multiples of 15 (:00, :15, :30, :45)
+
   let ots = [
-    { name: "OT 1 (Ward A)", weight: 1 },
-    { name: "OT 2 (Ward B)", weight: 1 },
-    { name: "OT 3 (Ward C)", weight: 1 }
+    { id: "ot1", name: "OT 1 (Ward A)" },
+    { id: "ot2", name: "OT 2 (Ward B)" },
+    { id: "ot3", name: "OT 3 (Ward C)" }
   ];
 
-  let assistants = [
-    { name: "OTA 1", start: "09:15", end: "12:30" },
-    { name: "OTA 2", start: "09:15", end: "12:30" }
+  let amAssistants = [
+    { id: "am1", session: "AM", name: "OTA 1", start: "09:15", end: "12:30" },
+    { id: "am2", session: "AM", name: "OTA 2", start: "09:15", end: "12:30" }
   ];
+
+  let pmAssistants = [
+    { id: "pm1", session: "PM", name: "OTA 1", start: "14:00", end: "17:00" },
+    { id: "pm2", session: "PM", name: "OTA 2", start: "14:00", end: "17:00" }
+  ];
+
+  // Restrictions: { assistantId, otId, start, end }
+  let restrictions = [
+    { assistantId: "am1", otId: "ot2", start: "09:15", end: "10:15" }
+  ];
+
+  let combinedCopyText = "";
 
   function timeToMins(t) {
+    if (!t || !t.includes(":")) return 0;
     const [h, m] = t.split(":").map(Number);
     return h * 60 + m;
   }
@@ -136,189 +200,426 @@
   function minsToTime(m) {
     const h = Math.floor(m / 60);
     const min = m % 60;
-    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+    return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
   }
 
-  function renderInputs() {
-    const otDiv = document.getElementById("otList");
-    otDiv.innerHTML = ots.map((ot, i) => `
+  // Snap start up to next 15-min mark, end down to previous 15-min mark
+  function snapUp15(m) {
+    return Math.ceil(m / 15) * 15;
+  }
+  function snapDown15(m) {
+    return Math.floor(m / 15) * 15;
+  }
+
+  function allAssistants() {
+    return [...amAssistants, ...pmAssistants];
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderAllInputs() {
+    // OTs
+    document.getElementById("otList").innerHTML = ots.map((ot, i) => `
       <div class="row">
-        <input type="text" value="${ot.name}" placeholder="OT Name / Ward" onchange="ots[${i}].name=this.value">
-        <select style="width:110px;" onchange="ots[${i}].weight=parseFloat(this.value)" title="Caseload Share">
-          <option value="1" ${ot.weight === 1 ? 'selected' : ''}>1.0x Share</option>
-          <option value="0.5" ${ot.weight === 0.5 ? 'selected' : ''}>0.5x Half</option>
-          <option value="1.5" ${ot.weight === 1.5 ? 'selected' : ''}>1.5x Heavy</option>
-        </select>
-        <button class="btn-del" onclick="removeOT(${i})">✕</button>
+        <input type="text" value="${escapeHtml(ot.name)}" placeholder="OT Name / Ward" onchange="ots[${i}].name=this.value.trim() || 'OT ${i+1}'; renderRules();">
+        <button class="btn-del" onclick="removeOT(${i})" title="Remove OT">✕</button>
       </div>
     `).join("");
 
-    const asstDiv = document.getElementById("asstList");
-    asstDiv.innerHTML = assistants.map((a, i) => `
+    // AM Assistants
+    document.getElementById("amAsstList").innerHTML = renderAsstRows(amAssistants, "AM");
+
+    // PM Assistants
+    document.getElementById("pmAsstList").innerHTML = renderAsstRows(pmAssistants, "PM");
+
+    renderRules();
+  }
+
+  function renderAsstRows(list, session) {
+    if (list.length === 0) {
+      return `<div class="hint" style="margin:4px 0;">No ${session} assistant added.</div>`;
+    }
+    return list.map((a, i) => `
       <div class="row">
-        <input type="text" value="${a.name}" placeholder="Assistant Name" style="flex:1.2;" onchange="assistants[${i}].name=this.value">
-        <input type="time" value="${a.start}" onchange="assistants[${i}].start=this.value">
-        <span>-</span>
-        <input type="time" value="${a.end}" onchange="assistants[${i}].end=this.value">
-        <button class="btn-del" onclick="removeAssistant(${i})">✕</button>
+        <input type="text" value="${escapeHtml(a.name)}" placeholder="Assistant Name" onchange="updateAsst('${session}', ${i}, 'name', this.value)">
+        <input type="time" value="${a.start}" onchange="updateAsst('${session}', ${i}, 'start', this.value)">
+        <span>–</span>
+        <input type="time" value="${a.end}" onchange="updateAsst('${session}', ${i}, 'end', this.value)">
+        <button class="btn-del" onclick="removeAsst('${session}', ${i})">✕</button>
       </div>
     `).join("");
   }
 
-  function addTherapist() {
-    ots.push({ name: `OT ${ots.length + 1}`, weight: 1 });
-    renderInputs();
+  function updateAsst(session, idx, field, val) {
+    const arr = session === "AM" ? amAssistants : pmAssistants;
+    if (field === "name") {
+      arr[idx].name = val.trim() || `${session} OTA ${idx + 1}`;
+      renderRules();
+    } else {
+      arr[idx][field] = val;
+    }
   }
+
+  function addOT() {
+    const idx = ots.length + 1;
+    ots.push({ id: "ot_" + Date.now() + "_" + idx, name: `OT ${idx}` });
+    renderAllInputs();
+  }
+
   function removeOT(i) {
-    if (ots.length > 1) { ots.splice(i, 1); renderInputs(); }
-  }
-  function addAssistant() {
-    assistants.push({ name: `OTA ${assistants.length + 1}`, start: "09:15", end: "12:30" });
-    renderInputs();
-  }
-  function removeAssistant(i) {
-    if (assistants.length > 1) { assistants.splice(i, 1); renderInputs(); }
+    if (ots.length <= 1) return;
+    const removedId = ots[i].id;
+    ots.splice(i, 1);
+    restrictions = restrictions.filter(r => r.otId !== removedId);
+    renderAllInputs();
   }
 
-  let lastGeneratedText = "";
+  function addAssistant(session) {
+    const arr = session === "AM" ? amAssistants : pmAssistants;
+    const num = arr.length + 1;
+    const item = {
+      id: `${session.toLowerCase()}_${Date.now()}_${num}`,
+      session,
+      name: `${session} OTA ${num}`,
+      start: session === "AM" ? "09:15" : "14:00",
+      end: session === "AM" ? "12:30" : "17:00"
+    };
+    arr.push(item);
+    renderAllInputs();
+  }
 
-  function calculateSchedule() {
-    const buffer = parseInt(document.getElementById("bufferMins").value) || 0;
-    const minBlock = parseInt(document.getElementById("minBlock").value) || 15;
+  function removeAsst(session, i) {
+    const arr = session === "AM" ? amAssistants : pmAssistants;
+    const removedId = arr[i].id;
+    arr.splice(i, 1);
+    restrictions = restrictions.filter(r => r.assistantId !== removedId);
+    renderAllInputs();
+  }
 
-    // Calculate total available assistant minutes
-    let validAssts = assistants.map(a => {
-      const s = timeToMins(a.start);
-      const e = timeToMins(a.end);
-      return { ...a, startM: s, endM: e, totalM: Math.max(0, e - s), slots: [] };
-    }).filter(a => a.totalM > 0);
+  function addRule() {
+    const assts = allAssistants();
+    const defaultAsst = assts[0]?.id || "";
+    const defaultOt = ots[0]?.id || "";
+    restrictions.push({
+      assistantId: defaultAsst,
+      otId: defaultOt,
+      start: "09:15",
+      end: "10:30"
+    });
+    renderRules();
+  }
 
-    if (validAssts.length === 0 || ots.length === 0) {
-      alert("Please ensure at least 1 OT and 1 Assistant with a valid time window.");
+  function removeRule(i) {
+    restrictions.splice(i, 1);
+    renderRules();
+  }
+
+  function renderRules() {
+    const assts = allAssistants();
+    const ruleDiv = document.getElementById("ruleList");
+    if (restrictions.length === 0) {
+      ruleDiv.innerHTML = `<div class="hint" style="margin:0;">No restrictions set. All assistants can be assigned to any OT across all 15-minute slots.</div>`;
       return;
     }
 
-    const totalAsstMins = validAssts.reduce((sum, a) => sum + a.totalM, 0);
-    const totalWeight = ots.reduce((sum, o) => sum + o.weight, 0);
+    ruleDiv.innerHTML = restrictions.map((r, i) => `
+      <div class="rule-item">
+        <span class="rule-label">Block</span>
+        <select onchange="restrictions[${i}].assistantId=this.value">
+          ${assts.map(a => `<option value="${a.id}" ${a.id === r.assistantId ? "selected" : ""}>${escapeHtml(a.name)} (${a.session})</option>`).join("")}
+        </select>
+        <span class="rule-label">from helping</span>
+        <select onchange="restrictions[${i}].otId=this.value">
+          ${ots.map(o => `<option value="${o.id}" ${o.id === r.otId ? "selected" : ""}>${escapeHtml(o.name)}</option>`).join("")}
+        </select>
+        <span class="rule-label">during</span>
+        <input type="time" value="${r.start}" onchange="restrictions[${i}].start=this.value">
+        <span>–</span>
+        <input type="time" value="${r.end}" onchange="restrictions[${i}].end=this.value">
+        <button class="btn-del" onclick="removeRule(${i})" title="Delete Rule">✕</button>
+      </div>
+    `).join("");
+  }
 
-    // Target minutes per OT (rounded to nearest 5 mins)
-    let targets = ots.map(o => ({
-      name: o.name,
-      weight: o.weight,
-      targetM: Math.floor(((totalAsstMins * (o.weight / totalWeight))) / 5) * 5,
-      assignedM: 0
-    }));
-
-    // Allocate slots sequentially across assistants, splitting cleanly without overlapping an OT across two assistants simultaneously if possible
-    let otIndex = 0;
-    let remainingForCurrentOT = targets[0].targetM;
-
-    validAssts.forEach(asst => {
-      let cursor = asst.startM;
-
-      while (cursor < asst.endM && otIndex < targets.length) {
-        let availInShift = asst.endM - cursor;
-        if (availInShift < minBlock) {
-          asst.slots.push({ start: cursor, end: asst.endM, ot: "Admin / Tidy up", unassigned: true });
-          cursor = asst.endM;
-          break;
-        }
-
-        let alloc = Math.min(remainingForCurrentOT, availInShift);
-        // Round allocation to nearest 5 mins
-        alloc = Math.floor(alloc / 5) * 5;
-
-        if (alloc < minBlock && remainingForCurrentOT >= minBlock) {
-          // Remainder of this assistant's shift is too small; leave as buffer/admin
-          asst.slots.push({ start: cursor, end: asst.endM, ot: "Buffer / Handover", unassigned: true });
-          cursor = asst.endM;
-          break;
-        }
-
-        if (alloc > 0) {
-          asst.slots.push({ start: cursor, end: cursor + alloc, ot: targets[otIndex].name, unassigned: false });
-          targets[otIndex].assignedM += alloc;
-          remainingForCurrentOT -= alloc;
-          cursor += alloc;
-
-          if (buffer > 0 && cursor + buffer < asst.endM && remainingForCurrentOT <= 0) {
-            asst.slots.push({ start: cursor, end: cursor + buffer, ot: "Transition Buffer", unassigned: true });
-            cursor += buffer;
-          }
-        }
-
-        if (remainingForCurrentOT < minBlock) {
-          otIndex++;
-          if (otIndex < targets.length) {
-            remainingForCurrentOT = targets[otIndex].targetM;
-          }
+  function isBlocked(assistantId, otId, slotStart, slotEnd) {
+    for (const r of restrictions) {
+      if (r.assistantId === assistantId && r.otId === otId) {
+        const rStart = timeToMins(r.start);
+        const rEnd = timeToMins(r.end);
+        // Overlap if slotStart < rEnd && slotEnd > rStart
+        if (slotStart < rEnd && slotEnd > rStart) {
+          return true;
         }
       }
+    }
+    return false;
+  }
 
-      if (cursor < asst.endM) {
-        asst.slots.push({ start: cursor, end: asst.endM, ot: "Flex / Discharge Prep", unassigned: true });
+  // Build 15-minute atomic blocks for a session's assistants
+  function build15MinAtoms(asstList, sessionName) {
+    const atoms = [];
+    const asstSummaries = [];
+
+    asstList.forEach(a => {
+      const rawS = timeToMins(a.start);
+      const rawE = timeToMins(a.end);
+      const s = snapUp15(rawS);
+      const e = snapDown15(rawE);
+      const validMins = Math.max(0, e - s);
+
+      asstSummaries.push({
+        id: a.id,
+        session: sessionName,
+        name: a.name,
+        rawStart: a.start,
+        rawEnd: a.end,
+        startM: s,
+        endM: e,
+        totalM: validMins,
+        slots: []
+      });
+
+      for (let t = s; t + 15 <= e; t += 15) {
+        atoms.push({
+          assistantId: a.id,
+          assistantName: a.name,
+          session: sessionName,
+          start: t,
+          end: t + 15,
+          assignedOtId: null,
+          assignedOtName: null
+        });
       }
     });
 
-    renderResults(totalAsstMins, targets, validAssts);
+    // Sort atoms chronologically, then by assistant order
+    atoms.sort((x, y) => (x.start - y.start) || x.assistantName.localeCompare(y.assistantName));
+    return { atoms, asstSummaries };
   }
 
-  function renderResults(totalMins, targets, validAssts) {
-    document.getElementById("resultsArea").style.display = "block";
-    
-    const standardTarget = targets.find(t => t.weight === 1)?.targetM || targets[0].targetM;
+  // Allocate 15-min atoms as evenly as possible among OTs while respecting restrictions
+  function allocateSession(asstList, sessionName) {
+    const { atoms, asstSummaries } = build15MinAtoms(asstList, sessionName);
+    const otCounts = {};
+    ots.forEach(o => { otCounts[o.id] = 0; });
+
+    const totalAtoms = atoms.length;
+    const numOts = ots.length;
+    const baseQuota = numOts > 0 ? Math.floor(totalAtoms / numOts) : 0;
+    const extraQuota = numOts > 0 ? totalAtoms % numOts : 0;
+
+    // Target blocks per OT (approximate equal split in 15-min steps)
+    const targetBlocks = {};
+    ots.forEach((o, idx) => {
+      targetBlocks[o.id] = baseQuota + (idx < extraQuota ? 1 : 0);
+    });
+
+    let unassignableCount = 0;
+
+    for (const atom of atoms) {
+      // Find OTs allowed for this assistant at this 15-min slot
+      const allowedOts = ots.filter(o => !isBlocked(atom.assistantId, o.id, atom.start, atom.end));
+
+      if (allowedOts.length === 0) {
+        unassignableCount++;
+        continue;
+      }
+
+      // Prefer OTs still below their target block count, then those with fewest blocks assigned so far
+      allowedOts.sort((a, b) => {
+        const aBelow = otCounts[a.id] < targetBlocks[a.id] ? 0 : 1;
+        const bBelow = otCounts[b.id] < targetBlocks[b.id] ? 0 : 1;
+        if (aBelow !== bBelow) return aBelow - bBelow;
+        if (otCounts[a.id] !== otCounts[b.id]) return otCounts[a.id] - otCounts[b.id];
+        return ots.findIndex(x => x.id === a.id) - ots.findIndex(x => x.id === b.id);
+      });
+
+      const chosen = allowedOts[0];
+      atom.assignedOtId = chosen.id;
+      atom.assignedOtName = chosen.name;
+      otCounts[chosen.id]++;
+    }
+
+    // Merge consecutive 15-min atoms with same assignment per assistant into clean time slots
+    const summaryMap = {};
+    asstSummaries.forEach(s => { summaryMap[s.id] = s; });
+
+    asstSummaries.forEach(asst => {
+      const myAtoms = atoms
+        .filter(at => at.assistantId === asst.id)
+        .sort((a, b) => a.start - b.start);
+
+      let current = null;
+      for (const at of myAtoms) {
+        const label = at.assignedOtName || "Unassigned / Restricted";
+        const isUnassigned = !at.assignedOtId;
+
+        if (
+          current &&
+          current.end === at.start &&
+          current.label === label &&
+          current.unassigned === isUnassigned
+        ) {
+          current.end = at.end;
+        } else {
+          if (current) asst.slots.push(current);
+          current = {
+            session: sessionName,
+            start: at.start,
+            end: at.end,
+            label,
+            unassigned: isUnassigned
+          };
+        }
+      }
+      if (current) asst.slots.push(current);
+    });
+
+    return { asstSummaries, otCounts, totalMins: totalAtoms * 15, unassignableMins: unassignableCount * 15 };
+  }
+
+  function generateAll() {
+    if (ots.length === 0) {
+      alert("Please add at least one Occupational Therapist.");
+      return;
+    }
+
+    const amResult = allocateSession(amAssistants, "AM");
+    const pmResult = allocateSession(pmAssistants, "PM");
+
+    const combinedOtMins = {};
+    ots.forEach(o => {
+      combinedOtMins[o.id] = (amResult.otCounts[o.id] || 0) * 15 + (pmResult.otCounts[o.id] || 0) * 15;
+    });
+
+    const totalAllMins = amResult.totalMins + pmResult.totalMins;
+    const totalUnassignedMins = amResult.unassignableMins + pmResult.unassignableMins;
+
+    // Warnings
+    const warnings = [];
+    if (totalUnassignedMins > 0) {
+      warnings.push(`${totalUnassignedMins} mins of assistant time could not be assigned due to active restriction rules.`);
+    }
+    const minsList = Object.values(combinedOtMins);
+    const minVal = Math.min(...minsList);
+    const maxVal = Math.max(...minsList);
+    if (maxVal - minVal > 15) {
+      warnings.push(`Note: Because slots end on :00/:15/:30/:45 and some assistant-OT pairs are restricted, OT totals range from ${minVal} to ${maxVal} mins (approximately balanced).`);
+    }
+
+    document.getElementById("warningsArea").innerHTML = warnings.length
+      ? warnings.map(w => `<div class="warning-box">⚠️ ${escapeHtml(w)}</div>`).join("")
+      : "";
+
     document.getElementById("summaryBar").innerHTML = `
-      <span>Total Assistant Pool: ${totalMins} mins (${(totalMins/60).toFixed(1)} hrs)</span>
-      <span>Standard Share (1.0x): ~${standardTarget} mins / OT</span>
+      <span>AM Pool: ${amResult.totalMins} mins (${(amResult.totalMins/60).toFixed(2)}h)</span>
+      <span>PM Pool: ${pmResult.totalMins} mins (${(pmResult.totalMins/60).toFixed(2)}h)</span>
+      <span>Combined Total: ${totalAllMins} mins</span>
     `;
 
-    document.getElementById("otSummaryBadges").innerHTML = targets.map(t => `
-      <div class="badge"><strong>${t.name}:</strong> ${t.assignedM} mins</div>
-    `).join("");
-
-    let copyLines = [`*OT Assistant Allocation*`];
-
-    document.getElementById("scheduleOutput").innerHTML = validAssts.map(a => {
-      copyLines.push(`\n*${a.name}* (${a.start} - ${a.end})`);
-      const rows = a.slots.map(s => {
-        const dur = s.end - s.start;
-        const timeStr = `${minsToTime(s.start)} - ${minsToTime(s.end)}`;
-        copyLines.push(`• ${timeStr} (${dur}m): ${s.ot}`);
-        return `
-          <div class="slot-item ${s.unassigned ? 'unassigned' : ''}">
-            <div>
-              <span class="slot-time">${timeStr}</span>
-              <span class="slot-dur">${dur} mins</span>
-            </div>
-            <strong>${s.ot}</strong>
-          </div>
-        `;
-      }).join("");
-
-      return `
-        <div class="asst-block">
-          <div class="asst-header">
-            <span>${a.name}</span>
-            <span style="color:var(--muted); font-weight:normal;">${a.start} – ${a.end} (${a.totalM}m)</span>
-          </div>
-          <div class="slot-list">${rows}</div>
-        </div>
-      `;
+    document.getElementById("otTotalsBadges").innerHTML = ots.map(o => {
+      const amM = (amResult.otCounts[o.id] || 0) * 15;
+      const pmM = (pmResult.otCounts[o.id] || 0) * 15;
+      const sumM = amM + pmM;
+      return `<div class="badge"><strong>${escapeHtml(o.name)}:</strong> ${sumM}m (AM ${amM}m + PM ${pmM}m)</div>`;
     }).join("");
 
-    lastGeneratedText = copyLines.join("\n");
+    // Render visual blocks for AM then PM
+    const allSummaries = [...amResult.asstSummaries, ...pmResult.asstSummaries];
+    document.getElementById("scheduleOutput").innerHTML = allSummaries.length
+      ? allSummaries.map(a => {
+          const pillClass = a.session === "AM" ? "pill-am" : "pill-pm";
+          const windowText = a.totalM > 0
+            ? `${minsToTime(a.startM)} – ${minsToTime(a.endM)} (${a.totalM}m)`
+            : `No valid 15-min window (${a.rawStart}–${a.rawEnd})`;
+
+          const slotHtml = a.slots.length
+            ? a.slots.map(s => {
+                const dur = s.end - s.start;
+                const timeStr = `${minsToTime(s.start)} – ${minsToTime(s.end)}`;
+                const cls = s.unassigned ? "unassigned" : (s.session === "AM" ? "am-slot" : "pm-slot");
+                return `
+                  <div class="slot-item ${cls}">
+                    <div>
+                      <span class="slot-time">${timeStr}</span>
+                      <span class="slot-dur">${dur}m</span>
+                    </div>
+                    <strong>${escapeHtml(s.label)}</strong>
+                  </div>
+                `;
+              }).join("")
+            : `<div class="hint" style="margin:0;">No 15-minute slots available in this window.</div>`;
+
+          return `
+            <div class="asst-block">
+              <div class="asst-header">
+                <span><span class="pill ${pillClass}">${a.session}</span> ${escapeHtml(a.name)}</span>
+                <span style="color:var(--muted); font-weight:normal; font-size:0.85rem;">${windowText}</span>
+              </div>
+              <div class="slot-list">${slotHtml}</div>
+            </div>
+          `;
+        }).join("")
+      : `<div class="hint">Add AM or PM assistants above to generate slots.</div>`;
+
+    // Build combined AM + PM shareable text
+    const lines = ["*OT Assistant Schedule (AM + PM Combined)*"];
+
+    lines.push("\n--- *AM SESSION* ---");
+    if (amResult.asstSummaries.length === 0) {
+      lines.push("No AM assistants.");
+    } else {
+      amResult.asstSummaries.forEach(a => {
+        lines.push(`\n*${a.name} (AM)*`);
+        if (!a.slots.length) lines.push("• No 15-min slots");
+        a.slots.forEach(s => {
+          lines.push(`• ${minsToTime(s.start)}–${minsToTime(s.end)} (${s.end - s.start}m): ${s.label}`);
+        });
+      });
+    }
+
+    lines.push("\n--- *PM SESSION* ---");
+    if (pmResult.asstSummaries.length === 0) {
+      lines.push("No PM assistants.");
+    } else {
+      pmResult.asstSummaries.forEach(a => {
+        lines.push(`\n*${a.name} (PM)*`);
+        if (!a.slots.length) lines.push("• No 15-min slots");
+        a.slots.forEach(s => {
+          lines.push(`• ${minsToTime(s.start)}–${minsToTime(s.end)} (${s.end - s.start}m): ${s.label}`);
+        });
+      });
+    }
+
+    lines.push("\n--- *Combined OT Totals* ---");
+    ots.forEach(o => {
+      const amM = (amResult.otCounts[o.id] || 0) * 15;
+      const pmM = (pmResult.otCounts[o.id] || 0) * 15;
+      lines.push(`• ${o.name}: ${amM + pmM}m (AM ${amM}m, PM ${pmM}m)`);
+    });
+
+    combinedCopyText = lines.join("\n");
+    document.getElementById("combinedTextPreview").textContent = combinedCopyText;
+    document.getElementById("resultsArea").style.display = "block";
   }
 
-  function copySchedule() {
-    navigator.clipboard.writeText(lastGeneratedText).then(() => {
+  function copyCombined() {
+    if (!combinedCopyText) return;
+    navigator.clipboard.writeText(combinedCopyText).then(() => {
       const btn = document.querySelector(".btn-copy");
-      btn.textContent = "Copied!";
-      setTimeout(() => btn.textContent = "Copy for WhatsApp / Team Chat", 1500);
+      const orig = btn.textContent;
+      btn.textContent = "Copied Combined AM + PM!";
+      setTimeout(() => { btn.textContent = orig; }, 1600);
     });
   }
 
-  renderInputs();
+  renderAllInputs();
 </script>
-
 </body>
 </html>
