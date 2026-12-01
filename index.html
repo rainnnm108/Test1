@@ -75,13 +75,13 @@
   .slot-list { padding: 10px 12px; }
   .slot-item {
     display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-    padding: 7px 10px; border-left: 4px solid var(--primary); background: #f8fafc; margin-bottom: 7px; border-radius: 4px;
+    padding: 8px 10px; border-left: 4px solid var(--primary); background: #f8fafc; margin-bottom: 7px; border-radius: 4px;
   }
   .slot-item.am-slot { border-left-color: var(--am-color); }
   .slot-item.pm-slot { border-left-color: var(--pm-color); }
   .slot-item.unassigned { border-left-color: #94a3b8; color: var(--muted); font-style: italic; }
 
-  .slot-time { font-family: monospace; font-weight: 700; font-size: 0.92rem; }
+  .slot-time { font-family: monospace; font-weight: 700; font-size: 0.95rem; }
   .slot-dur { font-size: 0.78rem; background: #e2e8f0; padding: 2px 6px; border-radius: 4px; margin-left: 6px; font-family: sans-serif; font-weight: 600; }
 
   .badge-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -100,7 +100,7 @@
 <div class="container">
   <header>
     <h1>OT Assistant AM / PM Slot Allocator</h1>
-    <p class="subtitle">15-min aligned slots (:00, :15, :30, :45) • Separate AM & PM sessions • Custom assistant–OT time restrictions • Combined team export</p>
+    <p class="subtitle">Continuous single-visit blocks ending on :00, :15, :30, or :45 • Separate AM & PM sessions • Custom assistant–OT time restrictions</p>
   </header>
 
   <div class="grid-2">
@@ -110,7 +110,7 @@
         <span>1. Occupational Therapists</span>
         <button class="btn-add" onclick="addOT()">+ Add OT</button>
       </h2>
-      <p class="hint">Slots snap to :00, :15, :30, :45. Approximate equal split is used when exact equal division isn't possible.</p>
+      <p class="hint">Each assistant visits an OT at most once per AM or PM session (no back-and-forth splitting), with boundaries ending at :00, :15, :30, or :45.</p>
       <div id="otList"></div>
     </div>
 
@@ -142,7 +142,7 @@
       <span>3. Restriction Rules (Limit Specific Assistant + OT + Time Window)</span>
       <button class="btn-add" onclick="addRule()">+ Add Restriction</button>
     </h2>
-    <p class="hint">Block a specific assistant from helping a specific OT during a chosen time window (e.g., OTA 1 cannot help OT 2 from 09:15 to 10:15).</p>
+    <p class="hint">Block a specific assistant from helping a specific OT during a chosen time window.</p>
     <div id="ruleList"></div>
   </div>
 
@@ -165,9 +165,6 @@
 </div>
 
 <script>
-  // All times represented in minutes since 00:00
-  // Slot boundaries are strictly multiples of 15 (:00, :15, :30, :45)
-
   let ots = [
     { id: "ot1", name: "OT 1 (Ward A)" },
     { id: "ot2", name: "OT 2 (Ward B)" },
@@ -184,9 +181,8 @@
     { id: "pm2", session: "PM", name: "OTA 2", start: "14:00", end: "17:00" }
   ];
 
-  // Restrictions: { assistantId, otId, start, end }
   let restrictions = [
-    { assistantId: "am1", otId: "ot2", start: "09:15", end: "10:15" }
+    { assistantId: "am1", otId: "ot2", start: "09:15", end: "10:30" }
   ];
 
   let combinedCopyText = "";
@@ -203,7 +199,6 @@
     return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
   }
 
-  // Snap start up to next 15-min mark, end down to previous 15-min mark
   function snapUp15(m) {
     return Math.ceil(m / 15) * 15;
   }
@@ -224,7 +219,6 @@
   }
 
   function renderAllInputs() {
-    // OTs
     document.getElementById("otList").innerHTML = ots.map((ot, i) => `
       <div class="row">
         <input type="text" value="${escapeHtml(ot.name)}" placeholder="OT Name / Ward" onchange="ots[${i}].name=this.value.trim() || 'OT ${i+1}'; renderRules();">
@@ -232,12 +226,8 @@
       </div>
     `).join("");
 
-    // AM Assistants
     document.getElementById("amAsstList").innerHTML = renderAsstRows(amAssistants, "AM");
-
-    // PM Assistants
     document.getElementById("pmAsstList").innerHTML = renderAsstRows(pmAssistants, "PM");
-
     renderRules();
   }
 
@@ -283,14 +273,13 @@
   function addAssistant(session) {
     const arr = session === "AM" ? amAssistants : pmAssistants;
     const num = arr.length + 1;
-    const item = {
+    arr.push({
       id: `${session.toLowerCase()}_${Date.now()}_${num}`,
       session,
       name: `${session} OTA ${num}`,
       start: session === "AM" ? "09:15" : "14:00",
       end: session === "AM" ? "12:30" : "17:00"
-    };
-    arr.push(item);
+    });
     renderAllInputs();
   }
 
@@ -304,11 +293,9 @@
 
   function addRule() {
     const assts = allAssistants();
-    const defaultAsst = assts[0]?.id || "";
-    const defaultOt = ots[0]?.id || "";
     restrictions.push({
-      assistantId: defaultAsst,
-      otId: defaultOt,
+      assistantId: assts[0]?.id || "",
+      otId: ots[0]?.id || "",
       start: "09:15",
       end: "10:30"
     });
@@ -324,7 +311,7 @@
     const assts = allAssistants();
     const ruleDiv = document.getElementById("ruleList");
     if (restrictions.length === 0) {
-      ruleDiv.innerHTML = `<div class="hint" style="margin:0;">No restrictions set. All assistants can be assigned to any OT across all 15-minute slots.</div>`;
+      ruleDiv.innerHTML = `<div class="hint" style="margin:0;">No restrictions set.</div>`;
       return;
     }
 
@@ -347,33 +334,173 @@
     `).join("");
   }
 
-  function isBlocked(assistantId, otId, slotStart, slotEnd) {
+  // Check if assistant is allowed to help otId throughout the entire continuous interval [start, end)
+  function isIntervalAllowed(assistantId, otId, start, end) {
     for (const r of restrictions) {
       if (r.assistantId === assistantId && r.otId === otId) {
         const rStart = timeToMins(r.start);
         const rEnd = timeToMins(r.end);
-        // Overlap if slotStart < rEnd && slotEnd > rStart
-        if (slotStart < rEnd && slotEnd > rStart) {
-          return true;
+        if (start < rEnd && end > rStart) {
+          return false;
         }
       }
     }
-    return false;
+    return true;
   }
 
-  // Build 15-minute atomic blocks for a session's assistants
-  function build15MinAtoms(asstList, sessionName) {
-    const atoms = [];
-    const asstSummaries = [];
+  // Generate permutations of an array
+  function permutations(arr) {
+    if (arr.length <= 1) return [arr];
+    const res = [];
+    for (let i = 0; i < arr.length; i++) {
+      const rest = arr.slice(0, i).concat(arr.slice(i + 1));
+      for (const p of permutations(rest)) {
+        res.push([arr[i], ...p]);
+      }
+    }
+    return res;
+  }
 
-    asstList.forEach(a => {
-      const rawS = timeToMins(a.start);
-      const rawE = timeToMins(a.end);
-      const s = snapUp15(rawS);
-      const e = snapDown15(rawE);
-      const validMins = Math.max(0, e - s);
+  // Generate all compositions of totalUnits into k positive integer parts
+  function compositions(totalUnits, k) {
+    if (k === 1) return [[totalUnits]];
+    const res = [];
+    for (let first = 1; first <= totalUnits - (k - 1); first++) {
+      for (const tail of compositions(totalUnits - first, k - 1)) {
+        res.push([first, ...tail]);
+      }
+    }
+    return res;
+  }
 
-      asstSummaries.push({
+  // Find valid continuous single-visit plans for one assistant in a session:
+  // Each OT appears AT MOST ONCE in that assistant's session, and every boundary is on :00, :15, :30, :45
+  function generateCandidatePlansForAssistant(asst, otList) {
+    const s = snapUp15(timeToMins(asst.start));
+    const e = snapDown15(timeToMins(asst.end));
+    const totalUnits = Math.floor((e - s) / 15);
+    if (totalUnits <= 0 || otList.length === 0) return [[]];
+
+    const maxK = Math.min(otList.length, totalUnits);
+    const validPlans = [];
+
+    // Try splitting assistant's window into k distinct OTs (k = 1..maxK)
+    for (let k = 1; k <= maxK; k++) {
+      // Choose subsets of size k and their orderings
+      const subsets = chooseSubsets(otList, k);
+      const unitSplits = compositions(totalUnits, k);
+
+      for (const subset of subsets) {
+        const orders = permutations(subset);
+        for (const order of orders) {
+          for (const split of unitSplits) {
+            let cursor = s;
+            let ok = true;
+            const slots = [];
+            for (let idx = 0; idx < k; idx++) {
+              const dur = split[idx] * 15;
+              const slotEnd = cursor + dur;
+              if (!isIntervalAllowed(asst.id, order[idx].id, cursor, slotEnd)) {
+                ok = false;
+                break;
+              }
+              slots.push({
+                session: asst.session,
+                start: cursor,
+                end: slotEnd,
+                otId: order[idx].id,
+                label: order[idx].name,
+                unassigned: false
+              });
+              cursor = slotEnd;
+            }
+            if (ok) {
+              validPlans.push(slots);
+            }
+          }
+        }
+      }
+    }
+
+    // Fallback if restrictions block full continuous coverage: allow partial 15-min aligned blocks with at most 1 visit per OT
+    if (validPlans.length === 0) {
+      const fallback = buildGreedySingleVisitFallback(asst, s, e, otList);
+      return [fallback];
+    }
+
+    return validPlans;
+  }
+
+  function chooseSubsets(arr, k) {
+    if (k === 0) return [[]];
+    if (arr.length < k) return [];
+    if (arr.length === k) return [arr];
+    const [first, ...rest] = arr;
+    const withFirst = chooseSubsets(rest, k - 1).map(sub => [first, ...sub]);
+    const withoutFirst = chooseSubsets(rest, k);
+    return [...withFirst, ...withoutFirst];
+  }
+
+  function buildGreedySingleVisitFallback(asst, s, e, otList) {
+    const usedOts = new Set();
+    const slots = [];
+    let cursor = s;
+
+    while (cursor < e) {
+      let bestOt = null;
+      let bestEnd = cursor;
+
+      for (const ot of otList) {
+        if (usedOts.has(ot.id)) continue;
+        let testEnd = cursor;
+        while (testEnd + 15 <= e && isIntervalAllowed(asst.id, ot.id, cursor, testEnd + 15)) {
+          testEnd += 15;
+        }
+        if (testEnd > bestEnd) {
+          bestEnd = testEnd;
+          bestOt = ot;
+        }
+      }
+
+      if (bestOt && bestEnd > cursor) {
+        usedOts.add(bestOt.id);
+        slots.push({
+          session: asst.session,
+          start: cursor,
+          end: bestEnd,
+          otId: bestOt.id,
+          label: bestOt.name,
+          unassigned: false
+        });
+        cursor = bestEnd;
+      } else {
+        // Advance 15m as unassigned/restricted
+        const last = slots[slots.length - 1];
+        if (last && last.unassigned && last.end === cursor) {
+          last.end += 15;
+        } else {
+          slots.push({
+            session: asst.session,
+            start: cursor,
+            end: cursor + 15,
+            otId: null,
+            label: "Unassigned / Restricted",
+            unassigned: true
+          });
+        }
+        cursor += 15;
+      }
+    }
+    return slots;
+  }
+
+  // Pick the combination of valid assistant plans that balances total minutes across all OTs
+  // while keeping each assistant visiting each OT at most once per session
+  function allocateSessionSingleVisit(asstList, sessionName) {
+    const summaries = asstList.map(a => {
+      const s = snapUp15(timeToMins(a.start));
+      const e = snapDown15(timeToMins(a.end));
+      return {
         id: a.id,
         session: sessionName,
         name: a.name,
@@ -381,107 +508,98 @@
         rawEnd: a.end,
         startM: s,
         endM: e,
-        totalM: validMins,
+        totalM: Math.max(0, e - s),
         slots: []
-      });
-
-      for (let t = s; t + 15 <= e; t += 15) {
-        atoms.push({
-          assistantId: a.id,
-          assistantName: a.name,
-          session: sessionName,
-          start: t,
-          end: t + 15,
-          assignedOtId: null,
-          assignedOtName: null
-        });
-      }
+      };
     });
 
-    // Sort atoms chronologically, then by assistant order
-    atoms.sort((x, y) => (x.start - y.start) || x.assistantName.localeCompare(y.assistantName));
-    return { atoms, asstSummaries };
-  }
-
-  // Allocate 15-min atoms as evenly as possible among OTs while respecting restrictions
-  function allocateSession(asstList, sessionName) {
-    const { atoms, asstSummaries } = build15MinAtoms(asstList, sessionName);
-    const otCounts = {};
-    ots.forEach(o => { otCounts[o.id] = 0; });
-
-    const totalAtoms = atoms.length;
-    const numOts = ots.length;
-    const baseQuota = numOts > 0 ? Math.floor(totalAtoms / numOts) : 0;
-    const extraQuota = numOts > 0 ? totalAtoms % numOts : 0;
-
-    // Target blocks per OT (approximate equal split in 15-min steps)
-    const targetBlocks = {};
-    ots.forEach((o, idx) => {
-      targetBlocks[o.id] = baseQuota + (idx < extraQuota ? 1 : 0);
-    });
-
-    let unassignableCount = 0;
-
-    for (const atom of atoms) {
-      // Find OTs allowed for this assistant at this 15-min slot
-      const allowedOts = ots.filter(o => !isBlocked(atom.assistantId, o.id, atom.start, atom.end));
-
-      if (allowedOts.length === 0) {
-        unassignableCount++;
-        continue;
-      }
-
-      // Prefer OTs still below their target block count, then those with fewest blocks assigned so far
-      allowedOts.sort((a, b) => {
-        const aBelow = otCounts[a.id] < targetBlocks[a.id] ? 0 : 1;
-        const bBelow = otCounts[b.id] < targetBlocks[b.id] ? 0 : 1;
-        if (aBelow !== bBelow) return aBelow - bBelow;
-        if (otCounts[a.id] !== otCounts[b.id]) return otCounts[a.id] - otCounts[b.id];
-        return ots.findIndex(x => x.id === a.id) - ots.findIndex(x => x.id === b.id);
-      });
-
-      const chosen = allowedOts[0];
-      atom.assignedOtId = chosen.id;
-      atom.assignedOtName = chosen.name;
-      otCounts[chosen.id]++;
+    if (summaries.length === 0 || ots.length === 0) {
+      const zeroCounts = {};
+      ots.forEach(o => { zeroCounts[o.id] = 0; });
+      return { asstSummaries: summaries, otMins: zeroCounts, totalMins: 0, unassignableMins: 0 };
     }
 
-    // Merge consecutive 15-min atoms with same assignment per assistant into clean time slots
-    const summaryMap = {};
-    asstSummaries.forEach(s => { summaryMap[s.id] = s; });
+    const candidateLists = asstList.map(a => generateCandidatePlansForAssistant(a, ots));
 
-    asstSummaries.forEach(asst => {
-      const myAtoms = atoms
-        .filter(at => at.assistantId === asst.id)
-        .sort((a, b) => a.start - b.start);
+    // Score a combined choice of plans across assistants:
+    // 1. Minimize variance / spread of assigned minutes across OTs
+    // 2. Prefer fewer tiny 15-min fragments (favor substantial continuous blocks like 45m, 60m, 75m, 90m)
+    // 3. Avoid simultaneous overlap where two assistants help the exact same OT at the same time if an equal-balance option exists
+    function scoreCombination(chosenPlans) {
+      const totals = {};
+      ots.forEach(o => { totals[o.id] = 0; });
+      let shortBlockPenalty = 0;
+      const allSlots = [];
 
-      let current = null;
-      for (const at of myAtoms) {
-        const label = at.assignedOtName || "Unassigned / Restricted";
-        const isUnassigned = !at.assignedOtId;
+      chosenPlans.forEach(plan => {
+        plan.forEach(sl => {
+          if (!sl.unassigned && sl.otId) {
+            const dur = sl.end - sl.start;
+            totals[sl.otId] += dur;
+            if (dur === 15) shortBlockPenalty += 2;
+            else if (dur === 30) shortBlockPenalty += 0.5;
+            allSlots.push(sl);
+          }
+        });
+      });
 
-        if (
-          current &&
-          current.end === at.start &&
-          current.label === label &&
-          current.unassigned === isUnassigned
-        ) {
-          current.end = at.end;
-        } else {
-          if (current) asst.slots.push(current);
-          current = {
-            session: sessionName,
-            start: at.start,
-            end: at.end,
-            label,
-            unassigned: isUnassigned
-          };
+      const vals = Object.values(totals);
+      const maxM = Math.max(...vals);
+      const minM = Math.min(...vals);
+      const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const variance = vals.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0);
+
+      // Overlap penalty between assistants helping same OT simultaneously
+      let overlapMins = 0;
+      for (let i = 0; i < allSlots.length; i++) {
+        for (let j = i + 1; j < allSlots.length; j++) {
+          if (allSlots[i].otId === allSlots[j].otId) {
+            const ovStart = Math.max(allSlots[i].start, allSlots[j].start);
+            const ovEnd = Math.min(allSlots[i].end, allSlots[j].end);
+            if (ovEnd > ovStart) overlapMins += (ovEnd - ovStart);
+          }
         }
       }
-      if (current) asst.slots.push(current);
+
+      return (maxM - minM) * 10000 + variance * 10 + overlapMins * 5 + shortBlockPenalty;
+    }
+
+    // Search best combination across assistants (pruned beam search if many assistants)
+    let beam = [{ plans: [], score: 0 }];
+    const BEAM_WIDTH = 250;
+
+    for (let i = 0; i < candidateLists.length; i++) {
+      const nextBeam = [];
+      for (const state of beam) {
+        for (const cand of candidateLists[i]) {
+          const nextPlans = [...state.plans, cand];
+          nextBeam.push({ plans: nextPlans, score: scoreCombination(nextPlans) });
+        }
+      }
+      nextBeam.sort((a, b) => a.score - b.score);
+      beam = nextBeam.slice(0, BEAM_WIDTH);
+    }
+
+    const bestPlans = beam[0]?.plans || [];
+    const otMins = {};
+    ots.forEach(o => { otMins[o.id] = 0; });
+    let totalMins = 0;
+    let unassignableMins = 0;
+
+    summaries.forEach((sumObj, idx) => {
+      sumObj.slots = bestPlans[idx] || [];
+      sumObj.slots.forEach(sl => {
+        const dur = sl.end - sl.start;
+        if (sl.unassigned) {
+          unassignableMins += dur;
+        } else if (sl.otId) {
+          otMins[sl.otId] += dur;
+          totalMins += dur;
+        }
+      });
     });
 
-    return { asstSummaries, otCounts, totalMins: totalAtoms * 15, unassignableMins: unassignableCount * 15 };
+    return { asstSummaries: summaries, otMins, totalMins, unassignableMins };
   }
 
   function generateAll() {
@@ -490,27 +608,20 @@
       return;
     }
 
-    const amResult = allocateSession(amAssistants, "AM");
-    const pmResult = allocateSession(pmAssistants, "PM");
+    const amResult = allocateSessionSingleVisit(amAssistants, "AM");
+    const pmResult = allocateSessionSingleVisit(pmAssistants, "PM");
 
     const combinedOtMins = {};
     ots.forEach(o => {
-      combinedOtMins[o.id] = (amResult.otCounts[o.id] || 0) * 15 + (pmResult.otCounts[o.id] || 0) * 15;
+      combinedOtMins[o.id] = (amResult.otMins[o.id] || 0) + (pmResult.otMins[o.id] || 0);
     });
 
     const totalAllMins = amResult.totalMins + pmResult.totalMins;
     const totalUnassignedMins = amResult.unassignableMins + pmResult.unassignableMins;
 
-    // Warnings
     const warnings = [];
     if (totalUnassignedMins > 0) {
-      warnings.push(`${totalUnassignedMins} mins of assistant time could not be assigned due to active restriction rules.`);
-    }
-    const minsList = Object.values(combinedOtMins);
-    const minVal = Math.min(...minsList);
-    const maxVal = Math.max(...minsList);
-    if (maxVal - minVal > 15) {
-      warnings.push(`Note: Because slots end on :00/:15/:30/:45 and some assistant-OT pairs are restricted, OT totals range from ${minVal} to ${maxVal} mins (approximately balanced).`);
+      warnings.push(`${totalUnassignedMins} mins of assistant time could not be assigned under single-visit + restriction rules.`);
     }
 
     document.getElementById("warningsArea").innerHTML = warnings.length
@@ -524,13 +635,11 @@
     `;
 
     document.getElementById("otTotalsBadges").innerHTML = ots.map(o => {
-      const amM = (amResult.otCounts[o.id] || 0) * 15;
-      const pmM = (pmResult.otCounts[o.id] || 0) * 15;
-      const sumM = amM + pmM;
-      return `<div class="badge"><strong>${escapeHtml(o.name)}:</strong> ${sumM}m (AM ${amM}m + PM ${pmM}m)</div>`;
+      const amM = amResult.otMins[o.id] || 0;
+      const pmM = pmResult.otMins[o.id] || 0;
+      return `<div class="badge"><strong>${escapeHtml(o.name)}:</strong> ${amM + pmM}m (AM ${amM}m + PM ${pmM}m)</div>`;
     }).join("");
 
-    // Render visual blocks for AM then PM
     const allSummaries = [...amResult.asstSummaries, ...pmResult.asstSummaries];
     document.getElementById("scheduleOutput").innerHTML = allSummaries.length
       ? allSummaries.map(a => {
@@ -554,7 +663,7 @@
                   </div>
                 `;
               }).join("")
-            : `<div class="hint" style="margin:0;">No 15-minute slots available in this window.</div>`;
+            : `<div class="hint" style="margin:0;">No valid time window available.</div>`;
 
           return `
             <div class="asst-block">
@@ -568,7 +677,6 @@
         }).join("")
       : `<div class="hint">Add AM or PM assistants above to generate slots.</div>`;
 
-    // Build combined AM + PM shareable text
     const lines = ["*OT Assistant Schedule (AM + PM Combined)*"];
 
     lines.push("\n--- *AM SESSION* ---");
@@ -577,7 +685,7 @@
     } else {
       amResult.asstSummaries.forEach(a => {
         lines.push(`\n*${a.name} (AM)*`);
-        if (!a.slots.length) lines.push("• No 15-min slots");
+        if (!a.slots.length) lines.push("• No slots");
         a.slots.forEach(s => {
           lines.push(`• ${minsToTime(s.start)}–${minsToTime(s.end)} (${s.end - s.start}m): ${s.label}`);
         });
@@ -590,7 +698,7 @@
     } else {
       pmResult.asstSummaries.forEach(a => {
         lines.push(`\n*${a.name} (PM)*`);
-        if (!a.slots.length) lines.push("• No 15-min slots");
+        if (!a.slots.length) lines.push("• No slots");
         a.slots.forEach(s => {
           lines.push(`• ${minsToTime(s.start)}–${minsToTime(s.end)} (${s.end - s.start}m): ${s.label}`);
         });
@@ -599,8 +707,8 @@
 
     lines.push("\n--- *Combined OT Totals* ---");
     ots.forEach(o => {
-      const amM = (amResult.otCounts[o.id] || 0) * 15;
-      const pmM = (pmResult.otCounts[o.id] || 0) * 15;
+      const amM = amResult.otMins[o.id] || 0;
+      const pmM = pmResult.otMins[o.id] || 0;
       lines.push(`• ${o.name}: ${amM + pmM}m (AM ${amM}m, PM ${pmM}m)`);
     });
 
