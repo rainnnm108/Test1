@@ -118,7 +118,7 @@
   <header>
     <div>
       <h1>OT Assistant AM / PM Slot Allocator</h1>
-      <p class="subtitle">Separate AM & PM equalisation • Max 2 slots/OT (AM) & 1 slot/OT (PM) • Ending OTA minimum window (default 11:00–12:30)</p>
+      <p class="subtitle">Max 30m difference per OT • Separate AM & PM equalisation • Max 2 slots/OT (AM) & 1 slot/OT (PM) • Ending OTA = last block of that OTA for that OT</p>
     </div>
     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
       <span class="saved-tag" id="saveStatus">Ready</span>
@@ -134,7 +134,7 @@
         <span>1. Occupational Therapists</span>
         <button class="btn-add" onclick="addOT()">+ Add OT</button>
       </h2>
-      <p class="hint">AM and PM minutes are equalised separately. If an AM ending OTA is selected, its final slot for that OT starts at or before the set start time and ends at or after the set end time (default 11:00–12:30; can be longer).</p>
+      <p class="hint">Target ≤30 min spread across active OTs in AM and separately in PM. "AM ending OTA" means that OTA's last block for that OT is at least the set window (default 11:00–12:30; can be longer).</p>
       <div id="otList"></div>
     </div>
 
@@ -179,8 +179,8 @@
 </div>
 
 <script>
-  const CUSTOM_DEFAULT_KEY = "ot_allocator_custom_default_v8";
-  const WORKING_STATE_KEY = "ot_allocator_working_v8";
+  const CUSTOM_DEFAULT_KEY = "ot_allocator_custom_default_v9";
+  const WORKING_STATE_KEY = "ot_allocator_working_v9";
 
   function createFactoryDefaults() {
     const amAssistants = [
@@ -330,7 +330,7 @@
           </div>
           <div class="pref-col">
             <div class="pref-row">
-              <span>AM ending slot assistant</span>
+              <span>AM ending slot assistant (last period of this OTA for this OT)</span>
               <select onchange="state.ots[${i}].amEndAsstId=this.value; saveWorkingState(); renderAllInputs();">
                 <option value="">Any AM assistant</option>
                 ${state.amAssistants.map(a => `<option value="${a.id}" ${ot.amEndAsstId === a.id ? "selected" : ""}>${escapeHtml(a.name)}</option>`).join("")}
@@ -338,7 +338,7 @@
             </div>
             ${hasEndAsst ? `
               <div class="pref-row">
-                <span>Ending OTA min period (can be longer)</span>
+                <span>OTA's final slot min window (can be longer)</span>
                 <span class="window-mini">
                   <input type="time" value="${minS}" onchange="state.ots[${i}].amEndMinStart=this.value; saveWorkingState();">
                   <span>–</span>
@@ -490,6 +490,10 @@
     renderAllInputs();
   }
 
+  // Generate candidate full-coverage partitions for 1 assistant in 1 session:
+  // - Every boundary on :00, :15, :30, :45
+  // - Each assistant visits each OT at most once per session
+  // - 100% of assistant shift covered (no free gaps)
   function generateAssistantBlocks(asst, sessionOts) {
     const aS = snapUp15(timeToMins(asst.start));
     const aE = snapDown15(timeToMins(asst.end));
@@ -497,11 +501,17 @@
     const asstLabel = (asst.name || "").trim() || "Assistant";
     if (totalUnits <= 0 || sessionOts.length === 0) return [];
 
+    // Compute equalised target duration (in 15-min units) per OT for this session to guide candidate generation
+    const totalSessionUnits = totalUnits;
+    const avgUnits = totalSessionUnits / sessionOts.length;
+    const minTargetUnits = Math.max(1, Math.floor(avgUnits) - 1);
+    const maxTargetUnits = Math.min(totalUnits, Math.ceil(avgUnits) + 2);
+
     const candidates = [];
     const maxBlocks = Math.min(sessionOts.length, totalUnits);
 
     function searchPartitions(posUnits, usedOtIds, currentBlocks) {
-      if (candidates.length >= 200) return;
+      if (candidates.length >= 320) return;
       if (posUnits === totalUnits) {
         candidates.push([...currentBlocks]);
         return;
@@ -509,14 +519,26 @@
       if (currentBlocks.length >= maxBlocks) return;
 
       const remainingUnits = totalUnits - posUnits;
-      for (let lenUnits = remainingUnits; lenUnits >= 1; lenUnits--) {
-        if (candidates.length >= 200) return;
+      // Order lengths closer to average equal share first so beam search explores well-equalised splits
+      const lengths = [];
+      for (let len = remainingUnits; len >= 1; len--) lengths.push(len);
+      lengths.sort((a, b) => Math.abs(a - avgUnits) - Math.abs(b - avgUnits));
+
+      for (const lenUnits of lengths) {
+        if (candidates.length >= 320) return;
         const startM = aS + posUnits * 15;
         const endM = startM + lenUnits * 15;
 
         for (const ot of sessionOts) {
           if (usedOtIds.has(ot.id)) continue;
           if (startM < ot.winStart || endM > ot.winEnd) continue;
+
+          // If this OT requires this assistant as its AM ending OTA, ensure this block covers at least [amEndMinStart, amEndMinEnd]
+          if (asst.session === "AM" && ot.amEndAsstId === asst.id) {
+            if (startM > ot.amEndMinStart || endM < ot.amEndMinEnd) {
+              continue;
+            }
+          }
 
           usedOtIds.add(ot.id);
           currentBlocks.push({
@@ -536,6 +558,44 @@
     }
 
     searchPartitions(0, new Set(), []);
+
+    // Fallback if strict ending-OTA window couldn't form a full partition: relax ending window while keeping 100% coverage
+    if (candidates.length === 0) {
+      function searchFallback(posUnits, usedOtIds, currentBlocks) {
+        if (candidates.length >= 200) return;
+        if (posUnits === totalUnits) {
+          candidates.push([...currentBlocks]);
+          return;
+        }
+        if (currentBlocks.length >= maxBlocks) return;
+
+        const remainingUnits = totalUnits - posUnits;
+        for (let lenUnits = remainingUnits; lenUnits >= 1; lenUnits--) {
+          if (candidates.length >= 200) return;
+          const startM = aS + posUnits * 15;
+          const endM = startM + lenUnits * 15;
+
+          for (const ot of sessionOts) {
+            if (usedOtIds.has(ot.id)) continue;
+            if (startM < ot.winStart || endM > ot.winEnd) continue;
+            usedOtIds.add(ot.id);
+            currentBlocks.push({
+              session: asst.session,
+              assistantId: asst.id,
+              assistantName: asstLabel,
+              otId: ot.id,
+              label: (ot.name || "").trim() || "OT",
+              start: startM,
+              end: endM
+            });
+            searchFallback(posUnits + lenUnits, usedOtIds, currentBlocks);
+            currentBlocks.pop();
+            usedOtIds.delete(ot.id);
+          }
+        }
+      }
+      searchFallback(0, new Set(), []);
+    }
 
     if (candidates.length === 0) {
       const merged = [];
@@ -564,7 +624,6 @@
     return candidates;
   }
 
-  // Allocate a single session (AM or PM) independently with its own equalisation
   function allocateSessionIndependent(asstList, rawOts, sessionName) {
     const maxSlotsPerOt = sessionName === "AM" ? 2 : 1;
 
@@ -641,23 +700,26 @@
         }
       });
 
-      // AM ending assistant + required minimum period (e.g. starts <= 11:00 and ends >= 12:30; can be longer)
+      // AM ending OTA rule:
+      // "am ending slot ota" means the LAST block of that specific OTA (ot.amEndAsstId) assigned to this OT
+      // must be present AND cover at least [ot.amEndMinStart, ot.amEndMinEnd] (start <= minStart, end >= minEnd).
+      // It does NOT require that OTA to be the last OTA overall helping that OT.
       let prefPenalty = 0;
       if (sessionName === "AM") {
         activeOts.forEach(ot => {
           if (ot.amEndAsstId) {
             const otBlocks = blocksByOt[ot.id] || [];
-            const sortedByEnd = [...otBlocks].sort((a, b) => b.end - a.end);
-            const last = sortedByEnd[0];
-            if (!last || last.assistantId !== ot.amEndAsstId) {
-              prefPenalty += 500000;
+            const matchingAsstBlocks = otBlocks.filter(b => b.assistantId === ot.amEndAsstId);
+            if (matchingAsstBlocks.length === 0) {
+              prefPenalty += 1000000;
             } else {
-              // Final slot must cover at least [amEndMinStart, amEndMinEnd] (can be longer: start <= minStart, end >= minEnd)
-              if (last.start > ot.amEndMinStart) {
-                prefPenalty += (last.start - ot.amEndMinStart) * 5000;
+              // Last block of this OTA for this OT
+              const lastOfThatOta = [...matchingAsstBlocks].sort((a, b) => b.end - a.end)[0];
+              if (lastOfThatOta.start > ot.amEndMinStart) {
+                prefPenalty += (lastOfThatOta.start - ot.amEndMinStart) * 20000;
               }
-              if (last.end < ot.amEndMinEnd) {
-                prefPenalty += (ot.amEndMinEnd - last.end) * 5000;
+              if (lastOfThatOta.end < ot.amEndMinEnd) {
+                prefPenalty += (ot.amEndMinEnd - lastOfThatOta.end) * 20000;
               }
             }
           }
@@ -675,24 +737,26 @@
         }
       }
 
-      // Separate session equalisation across active OTs in this session
+      // Strict equalisation in this session: difference between OTs should not exceed 30 minutes
       const sessionVals = Object.values(sessionTotals);
-      const sessionSpread = Math.max(...sessionVals) - Math.min(...sessionVals);
-      const sessionMean = sessionVals.reduce((a, b) => a + b, 0) / sessionVals.length;
-      const sessionVar = sessionVals.reduce((acc, v) => acc + Math.pow(v - sessionMean, 2), 0);
+      const spread = Math.max(...sessionVals) - Math.min(...sessionVals);
+      const over30Penalty = spread > 30 ? (spread - 30) * 150000 : 0;
+      const mean = sessionVals.reduce((a, b) => a + b, 0) / sessionVals.length;
+      const variance = sessionVals.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0);
 
       return (
-        capOverflowSlots * 2000000 +
+        capOverflowSlots * 3000000 +
         prefPenalty +
-        sessionSpread * 16000 +
-        sessionVar * 80 +
-        overlapMins * 500 +
-        travelSwitches * 80
+        over30Penalty +
+        spread * 25000 +
+        variance * 120 +
+        overlapMins * 400 +
+        travelSwitches * 60
       );
     }
 
     let beam = [{ plans: [], score: 0 }];
-    const BEAM_WIDTH = 500;
+    const BEAM_WIDTH = 600;
 
     for (let i = 0; i < candidateLists.length; i++) {
       const nextBeam = [];
@@ -730,6 +794,12 @@
     return { asstSummaries: summaries, activeOts, otMins, totalMins, capViolations };
   }
 
+  function getSessionSpread(activeOts, otMins) {
+    if (!activeOts || activeOts.length <= 1) return 0;
+    const vals = activeOts.map(o => otMins[o.id] || 0);
+    return Math.max(...vals) - Math.min(...vals);
+  }
+
   function generateAll() {
     saveWorkingState();
 
@@ -738,43 +808,49 @@
       return;
     }
 
-    // AM and PM sessions each equalise independently
     const amResult = allocateSessionIndependent(state.amAssistants, state.ots, "AM");
     const pmResult = allocateSessionIndependent(state.pmAssistants, state.ots, "PM");
 
     const warnings = [];
+    const amSpread = getSessionSpread(amResult.activeOts, amResult.otMins);
+    const pmSpread = getSessionSpread(pmResult.activeOts, pmResult.otMins);
+
+    if (amSpread > 30) {
+      warnings.push(`AM equalisation: difference between OTs is ${amSpread} mins (> 30 mins).`);
+    }
+    if (pmSpread > 30) {
+      warnings.push(`PM equalisation: difference between OTs is ${pmSpread} mins (> 30 mins).`);
+    }
     if (amResult.capViolations > 0) {
-      warnings.push(`AM: Some OTs exceeded the 2-slot cap due to assistant shift lengths or ending-OTA period constraints.`);
+      warnings.push(`AM: Some OTs exceeded the 2-slot cap due to shift/window constraints.`);
     }
     if (pmResult.capViolations > 0) {
-      warnings.push(`PM: Some OTs exceeded the 1-slot cap due to assistant shift lengths.`);
+      warnings.push(`PM: Some OTs exceeded the 1-slot cap due to shift/window constraints.`);
     }
 
     const amMap = {};
     state.amAssistants.forEach(a => { amMap[a.id] = (a.name || "").trim() || "AM OTA"; });
 
-    const lastByOtAm = {};
-    amResult.asstSummaries.forEach(a => {
-      a.slots.forEach(s => {
-        if (s.otId) {
-          if (!lastByOtAm[s.otId] || s.end > lastByOtAm[s.otId].end) {
-            lastByOtAm[s.otId] = { ...s, asstId: a.id };
-          }
-        }
-      });
-    });
-
+    // Check ending OTA rule: last block of that specific OTA for that OT must be >= [amEndMinStart, amEndMinEnd]
     amResult.activeOts.forEach(ot => {
       if (ot.amEndAsstId) {
-        const l = lastByOtAm[ot.id];
+        const blocksForOtByAsst = [];
+        amResult.asstSummaries.forEach(a => {
+          if (a.id === ot.amEndAsstId) {
+            a.slots.forEach(s => {
+              if (s.otId === ot.id) blocksForOtByAsst.push(s);
+            });
+          }
+        });
         const reqName = amMap[ot.amEndAsstId] || "assistant";
         const reqPeriod = `${minsToTime(ot.amEndMinStart)}–${minsToTime(ot.amEndMinEnd)}`;
-        if (!l) {
-          warnings.push(`AM: ${ot.name} requested ${reqName} (min ${reqPeriod}) for ending slot, but no AM slot was assigned.`);
-        } else if (l.asstId !== ot.amEndAsstId) {
-          warnings.push(`AM: ${ot.name} requested ${reqName} (min ${reqPeriod}) for ending slot, but ${l.assistantName} ended at ${minsToTime(l.end)}.`);
-        } else if (l.start > ot.amEndMinStart || l.end < ot.amEndMinEnd) {
-          warnings.push(`AM: ${ot.name} ending slot with ${reqName} is ${minsToTime(l.start)}–${minsToTime(l.end)}, which is shorter than requested minimum ${reqPeriod}.`);
+        if (blocksForOtByAsst.length === 0) {
+          warnings.push(`AM: ${ot.name} has no slot assigned with ${reqName} (min ${reqPeriod}).`);
+        } else {
+          const lastSlot = [...blocksForOtByAsst].sort((a, b) => b.end - a.end)[0];
+          if (lastSlot.start > ot.amEndMinStart || lastSlot.end < ot.amEndMinEnd) {
+            warnings.push(`AM: ${ot.name} final slot with ${reqName} is ${minsToTime(lastSlot.start)}–${minsToTime(lastSlot.end)}, which is less than required ${reqPeriod}.`);
+          }
         }
       }
     });
@@ -785,8 +861,8 @@
 
     const totalAllMins = amResult.totalMins + pmResult.totalMins;
     document.getElementById("summaryBar").innerHTML = `
-      <span>AM Assigned: ${amResult.totalMins} mins (${(amResult.totalMins/60).toFixed(2)}h)</span>
-      <span>PM Assigned: ${pmResult.totalMins} mins (${(pmResult.totalMins/60).toFixed(2)}h)</span>
+      <span>AM Assigned: ${amResult.totalMins} mins (Spread: ${amSpread}m)</span>
+      <span>PM Assigned: ${pmResult.totalMins} mins (Spread: ${pmSpread}m)</span>
       <span>Combined Total: ${totalAllMins} mins</span>
     `;
 
