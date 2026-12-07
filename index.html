@@ -90,8 +90,8 @@
 <div class="container">
   <header>
     <div>
-      <h1>OT & OTA Assistant Scheduler</h1>
-      <small style="color: var(--muted);">15-min increments • Zero OTA idle time • Every active OT covered • AM max 2 slots, PM max 1 slot</small>
+      <h1>OT & OTA Session Scheduler</h1>
+      <small style="color: var(--muted);">15-min increments • No overlapping OTA per OT • Zero OTA idle time • AM ≤2 slots, PM ≤1 slot</small>
     </div>
     <div class="btn-group">
       <button class="btn-primary" onclick="generateSchedule()">⚡ Auto-Equalize Schedule</button>
@@ -330,10 +330,6 @@ function showStatus(msg, type) {
   b.className = "status-banner " + (type === "ok" ? "status-ok" : "status-warn");
 }
 
-// Copy AM & PM together in the requested format:
-// OTA:
-// OT1 09:45-10:45
-// OT2 10:45-12:30
 function copyAllScheduleText() {
   const formatSession = (title, otas) => {
     const blocks = [];
@@ -358,7 +354,35 @@ function copyAllScheduleText() {
   });
 }
 
-// Helper to compute totals and slot counts
+// Check if an OT is already booked on ANY other OTA during [start, end)
+function isOtBusyDuring(otas, otName, start, end, ignoreOtaName = null) {
+  for (const ota of otas) {
+    if (ota.name === ignoreOtaName) continue;
+    for (const s of ota.slots) {
+      if (s.ot === otName && Math.max(s.start, start) < Math.min(s.end, end)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Find all overlapping time windows on other OTAs for a given OT
+function getBusyIntervalsForOt(otas, otName, start, end, ignoreOtaName = null) {
+  const intervals = [];
+  for (const ota of otas) {
+    if (ota.name === ignoreOtaName) continue;
+    for (const s of ota.slots) {
+      if (s.ot === otName) {
+        const ovStart = Math.max(s.start, start);
+        const ovEnd = Math.min(s.end, end);
+        if (ovStart < ovEnd) intervals.push([ovStart, ovEnd]);
+      }
+    }
+  }
+  return intervals;
+}
+
 function getSessionMetrics(otas, activeOTs) {
   const totals = {};
   const counts = {};
@@ -372,7 +396,26 @@ function getSessionMetrics(otas, activeOTs) {
   return { totals, counts };
 }
 
-// Iterative boundary smoother to minimize spread between OTs while keeping min 15m & pairing constraints
+function detectOverlaps(otas) {
+  const issues = [];
+  for (let i = 0; i < otas.length; i++) {
+    for (let j = i + 1; j < otas.length; j++) {
+      for (const s1 of otas[i].slots) {
+        for (const s2 of otas[j].slots) {
+          if (s1.ot === s2.ot) {
+            const ovS = Math.max(s1.start, s2.start);
+            const ovE = Math.min(s1.end, s2.end);
+            if (ovS < ovE) {
+              issues.push(`${s1.ot} double-booked on ${otas[i].name} & ${otas[j].name} (${toTimeStr(ovS)}-${toTimeStr(ovE)})`);
+            }
+          }
+        }
+      }
+    }
+  }
+  return issues;
+}
+
 function optimizeBoundaries(otas, activeOTs, minLockedStartObj) {
   let improved = true;
   let guard = 0;
@@ -388,14 +431,16 @@ function optimizeBoundaries(otas, activeOTs, minLockedStartObj) {
         const right = ota.slots[i + 1];
         const currentDiff = Math.abs(totals[left.ot] - totals[right.ot]);
 
-        // Try shifting boundary 15m left (give 15m from left to right)
+        // Shift boundary 15m left (left shrinks by 15m, right starts 15m earlier)
         if (left.end - left.start >= 30) {
-          const isLocked = minLockedStartObj && ota.name === minLockedStartObj.ota && right.ot === minLockedStartObj.ot && (right.start - 15) > minLockedStartObj.maxStart;
-          if (!isLocked) {
+          const newBoundary = left.end - 15;
+          const isLocked = minLockedStartObj && ota.name === minLockedStartObj.ota && right.ot === minLockedStartObj.ot && newBoundary > minLockedStartObj.maxStart;
+          const rightConflict = isOtBusyDuring(otas, right.ot, newBoundary, right.start, ota.name);
+          if (!isLocked && !rightConflict) {
             const newDiff = Math.abs((totals[left.ot] - 15) - (totals[right.ot] + 15));
             if (newDiff < currentDiff) {
-              left.end -= 15;
-              right.start -= 15;
+              left.end = newBoundary;
+              right.start = newBoundary;
               totals[left.ot] -= 15;
               totals[right.ot] += 15;
               improved = true;
@@ -404,14 +449,16 @@ function optimizeBoundaries(otas, activeOTs, minLockedStartObj) {
           }
         }
 
-        // Try shifting boundary 15m right (give 15m from right to left)
+        // Shift boundary 15m right (left grows by 15m, right starts 15m later)
         if (right.end - right.start >= 30) {
-          const isLocked = minLockedStartObj && ota.name === minLockedStartObj.ota && right.ot === minLockedStartObj.ot && (right.start + 15) > minLockedStartObj.maxStart;
-          if (!isLocked) {
+          const newBoundary = left.end + 15;
+          const isLocked = minLockedStartObj && ota.name === minLockedStartObj.ota && right.ot === minLockedStartObj.ot && newBoundary > minLockedStartObj.maxStart;
+          const leftConflict = isOtBusyDuring(otas, left.ot, left.end, newBoundary, ota.name);
+          if (!isLocked && !leftConflict) {
             const newDiff = Math.abs((totals[left.ot] + 15) - (totals[right.ot] - 15));
             if (newDiff < currentDiff) {
-              left.end += 15;
-              right.start += 15;
+              left.end = newBoundary;
+              right.start = newBoundary;
               totals[left.ot] += 15;
               totals[right.ot] -= 15;
               improved = true;
@@ -423,7 +470,6 @@ function optimizeBoundaries(otas, activeOTs, minLockedStartObj) {
   }
 }
 
-// Core Equalized Generator
 function generateSchedule() {
   syncRulesFromDOM();
 
@@ -461,7 +507,7 @@ function generateSchedule() {
     amLock = { ota: pairOta, ot: pairOt, maxStart: actualEnd - minDur };
 
     if (pairStart > pairedOtaObj.start) {
-      const frontOT = amOTs.filter(n => n !== pairOt)[0] || pairOt;
+      const frontOT = amOTs.filter(n => n !== pairOt && !isOtBusyDuring(amOTAs, n, pairedOtaObj.start, pairStart, pairedOtaObj.name))[0] || amOTs.filter(n => n !== pairOt)[0] || pairOt;
       pairedOtaObj.slots.push({ ot: frontOT, start: pairedOtaObj.start, end: pairStart });
       amTotals[frontOT] += (pairStart - pairedOtaObj.start);
       amSlotCount[frontOT] += 1;
@@ -471,44 +517,41 @@ function generateSchedule() {
     amSlotCount[pairOt] += 1;
   }
 
-  // Step B: Partition remaining AM OTAs into clean balanced slots (max 2 slots per OT, every active OT gets >= 1 slot)
-  const freeAmOTAs = amOTAs.filter(a => a.slots.length === 0 && a.end > a.start);
-  freeAmOTAs.forEach(ota => {
-    const dur = ota.end - ota.start;
-    // Prioritize OTs with 0 slots first, then lowest total minutes, strictly keeping slotCount < 2
-    let eligible = amOTs
-      .filter(n => amSlotCount[n] < 2)
-      .sort((a, b) => {
+  // Step B: Fill remaining AM OTAs 15m at a time with strict non-overlap check per OT
+  amOTAs.filter(a => a.slots.length === 0 && a.end > a.start).forEach(ota => {
+    let cursor = ota.start;
+    while (cursor < ota.end) {
+      const blockEnd = Math.min(ota.end, cursor + 15);
+      // Prefer OTs not busy during [cursor, blockEnd), with < 2 slots, 0-slot OTs first, then lowest minutes
+      let pool = amOTs.filter(n => amSlotCount[n] < 2 && !isOtBusyDuring(amOTAs, n, cursor, blockEnd, ota.name));
+      if (pool.length === 0) pool = amOTs.filter(n => !isOtBusyDuring(amOTAs, n, cursor, blockEnd, ota.name));
+      if (pool.length === 0) pool = [...amOTs];
+
+      pool.sort((a, b) => {
         if ((amSlotCount[a] === 0) !== (amSlotCount[b] === 0)) {
           return amSlotCount[a] === 0 ? -1 : 1;
         }
         return amTotals[a] - amTotals[b];
       });
 
-    if (eligible.length === 0) eligible = [...amOTs].sort((a, b) => amTotals[a] - amTotals[b]);
-
-    const firstOT = eligible[0];
-    const needed1 = Math.max(30, snap15(idealAm - amTotals[firstOT]));
-
-    if (needed1 >= dur - 15 || eligible.length === 1) {
-      ota.slots.push({ ot: firstOT, start: ota.start, end: ota.end });
-      amTotals[firstOT] += dur;
-      amSlotCount[firstOT] += 1;
-    } else {
-      const splitPoint = ota.start + needed1;
-      const secondOT = eligible.find(n => n !== firstOT) || firstOT;
-      ota.slots.push({ ot: firstOT, start: ota.start, end: splitPoint });
-      ota.slots.push({ ot: secondOT, start: splitPoint, end: ota.end });
-      amTotals[firstOT] += (splitPoint - ota.start);
-      amTotals[secondOT] += (ota.end - splitPoint);
-      amSlotCount[firstOT] += 1;
-      amSlotCount[secondOT] += 1;
+      const chosen = pool[0];
+      const prevSlot = ota.slots[ota.slots.length - 1];
+      // Only merge into prevSlot if prevSlot.ot === chosen AND we haven't exceeded 2 slots
+      const canMerge = prevSlot && prevSlot.ot === chosen;
+      if (canMerge) {
+        prevSlot.end = blockEnd;
+      } else {
+        ota.slots.push({ ot: chosen, start: cursor, end: blockEnd });
+        amSlotCount[chosen] += 1;
+      }
+      amTotals[chosen] += (blockEnd - cursor);
+      cursor = blockEnd;
     }
   });
 
   optimizeBoundaries(amOTAs, amOTs, amLock);
 
-  // --- 2. PM SESSION (Every active PM OT gets 1 slot, 0 OTA idle time, equalized) ---
+  // --- 2. PM SESSION (Every active PM OT gets 1 slot, no OT double-booked across OTAs, 0 OTA idle time) ---
   const pmOTs = appState.ots.filter(o => o.pm).map(o => o.name);
   const pmOTAs = appState.otas.filter(o => o.pm).map(o => ({
     name: o.name,
@@ -517,56 +560,61 @@ function generateSchedule() {
     slots: []
   }));
 
+  const pmTotals = {};
+  const pmSlotCount = {};
+  pmOTs.forEach(n => { pmTotals[n] = 0; pmSlotCount[n] = 0; });
+
   const totalPmSupply = pmOTAs.reduce((acc, a) => acc + Math.max(0, a.end - a.start), 0);
   const totalPm15Blocks = Math.floor(totalPmSupply / 15);
 
   if (pmOTs.length > 0 && totalPm15Blocks > 0) {
-    // Distribute 15-min blocks as evenly as possible across ALL active PM OTs (every OT gets >= 1 block)
     const countToServe = Math.min(pmOTs.length, totalPm15Blocks);
     const baseBlocks = Math.floor(totalPm15Blocks / countToServe);
     let extraBlocks = totalPm15Blocks % countToServe;
 
-    const targetMinsPerOT = [];
-    for (let i = 0; i < countToServe; i++) {
-      const blocks = baseBlocks + (extraBlocks > 0 ? 1 : 0);
-      if (extraBlocks > 0) extraBlocks--;
-      targetMinsPerOT.push({ ot: pmOTs[i], mins: blocks * 15 });
-    }
-
-    // Map each PM OT's exact 1-slot allocation sequentially across PM OTAs (0 idle time)
-    let otCursorIdx = 0;
-    let remainingForCurrentOT = targetMinsPerOT[0].mins;
-
-    // Sort PM OTAs by duration descending so longest shift splits first cleanly
-    const sortedPmOTAs = [...pmOTAs].sort((a, b) => (b.end - b.start) - (a.end - a.start));
-
-    sortedPmOTAs.forEach(ota => {
-      let timeCursor = ota.start;
-      while (timeCursor < ota.end && otCursorIdx < targetMinsPerOT.length) {
-        const otaRem = ota.end - timeCursor;
-        const otName = targetMinsPerOT[otCursorIdx].ot;
-
-        if (remainingForCurrentOT <= otaRem) {
-          ota.slots.push({ ot: otName, start: timeCursor, end: timeCursor + remainingForCurrentOT });
-          timeCursor += remainingForCurrentOT;
-          otCursorIdx++;
-          if (otCursorIdx < targetMinsPerOT.length) {
-            remainingForCurrentOT = targetMinsPerOT[otCursorIdx].mins;
-          }
-        } else {
-          // If remaining OTA window is smaller than target, assign what fits and carry remainder only if same OT doesn't violate 1-slot cap;
-          // Instead, adjust split so each OT stays strictly 1 continuous slot!
-          ota.slots.push({ ot: otName, start: timeCursor, end: ota.end });
-          timeCursor = ota.end;
-          otCursorIdx++;
-          if (otCursorIdx < targetMinsPerOT.length) {
-            remainingForCurrentOT = targetMinsPerOT[otCursorIdx].mins;
-          }
-        }
+    // Quota (in 15-min blocks) for each active PM OT (max 1 slot per OT)
+    const quotaBlocks = {};
+    pmOTs.forEach((ot, idx) => {
+      if (idx < countToServe) {
+        quotaBlocks[ot] = baseBlocks + (extraBlocks > 0 ? 1 : 0);
+        if (extraBlocks > 0) extraBlocks--;
+      } else {
+        quotaBlocks[ot] = 0;
       }
-      // Ensure zero OTA idle time at end of shift
-      if (timeCursor < ota.end && ota.slots.length > 0) {
-        ota.slots[ota.slots.length - 1].end = ota.end;
+    });
+
+    // Assign 15-min chunks across PM OTAs, never assigning the same OT to two OTAs at overlapping times
+    pmOTAs.forEach(ota => {
+      let cursor = ota.start;
+      while (cursor < ota.end) {
+        const blockEnd = Math.min(ota.end, cursor + 15);
+        // Candidates: OTs with remaining quota, not busy during [cursor, blockEnd), and <= 1 slot
+        let candidates = pmOTs.filter(n =>
+          quotaBlocks[n] > 0 &&
+          !isOtBusyDuring(pmOTAs, n, cursor, blockEnd, ota.name) &&
+          (pmSlotCount[n] === 0 || (ota.slots.length > 0 && ota.slots[ota.slots.length - 1].ot === n))
+        );
+        if (candidates.length === 0) {
+          candidates = pmOTs.filter(n => !isOtBusyDuring(pmOTAs, n, cursor, blockEnd, ota.name));
+        }
+        if (candidates.length === 0) candidates = [...pmOTs];
+
+        candidates.sort((a, b) => {
+          if (quotaBlocks[a] !== quotaBlocks[b]) return quotaBlocks[b] - quotaBlocks[a];
+          return pmTotals[a] - pmTotals[b];
+        });
+
+        const chosen = candidates[0];
+        const prevSlot = ota.slots[ota.slots.length - 1];
+        if (prevSlot && prevSlot.ot === chosen) {
+          prevSlot.end = blockEnd;
+        } else {
+          ota.slots.push({ ot: chosen, start: cursor, end: blockEnd });
+          pmSlotCount[chosen] = (pmSlotCount[chosen] || 0) + 1;
+        }
+        pmTotals[chosen] = (pmTotals[chosen] || 0) + (blockEnd - cursor);
+        if (quotaBlocks[chosen] > 0) quotaBlocks[chosen] -= 1;
+        cursor = blockEnd;
       }
     });
 
@@ -599,7 +647,10 @@ function refreshAllViews() {
   const amStats = renderSession("am", "amTimeline", "amSummary", "amDiffBadge", currentSchedule.am, appState.ots.filter(o => o.am).map(o => o.name), otColorMap);
   const pmStats = renderSession("pm", "pmTimeline", "pmSummary", "pmDiffBadge", currentSchedule.pm, appState.ots.filter(o => o.pm).map(o => o.name), otColorMap);
 
-  const notes = [];
+  const notes = [
+    ...detectOverlaps(currentSchedule.am),
+    ...detectOverlaps(currentSchedule.pm)
+  ];
   if (amStats.unassigned.length) notes.push(`Unassigned AM OT(s): ${amStats.unassigned.join(", ")}`);
   if (pmStats.unassigned.length) notes.push(`Unassigned PM OT(s): ${pmStats.unassigned.join(", ")}`);
   if (amStats.diff > 30) notes.push(`AM spread is ${amStats.diff}m (>30m) — adjust with sliders if needed.`);
@@ -608,7 +659,7 @@ function refreshAllViews() {
   if (notes.length > 0) {
     showStatus(notes.join(" | "), "warn");
   } else {
-    showStatus("All constraints satisfied: Every active OT covered, 0 OTA idle time, ≤30 min spread, AM ≤2 slots, PM ≤1 slot.", "ok");
+    showStatus("All constraints satisfied: No overlapping OTA per OT, every active OT covered, 0 OTA idle time, ≤30m spread.", "ok");
   }
 }
 
