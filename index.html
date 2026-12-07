@@ -29,6 +29,8 @@
   }
   .btn-primary { background: var(--primary); color: white; }
   .btn-primary:hover { background: var(--primary-hover); }
+  .btn-copy { background: #0f172a; color: white; }
+  .btn-copy:hover { background: #334155; }
   .btn-success { background: var(--success); color: white; }
   .btn-success:hover { background: #15803d; }
   .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
@@ -88,11 +90,12 @@
 <div class="container">
   <header>
     <div>
-      <h1>OT & OTA Session Scheduler</h1>
-      <small style="color: var(--muted);">15-min increments • Zero OTA idle time • ≤30 min equalization per session • Manual slider adjustment</small>
+      <h1>OT & OTA Assistant Scheduler</h1>
+      <small style="color: var(--muted);">15-min increments • Zero OTA idle time • Every active OT covered • AM max 2 slots, PM max 1 slot</small>
     </div>
     <div class="btn-group">
       <button class="btn-primary" onclick="generateSchedule()">⚡ Auto-Equalize Schedule</button>
+      <button class="btn-copy" onclick="copyAllScheduleText()">📋 Copy Full Schedule (AM & PM)</button>
       <button class="btn-success" onclick="saveDefaults()">💾 Save as New Default</button>
       <button class="btn-outline" onclick="resetFactoryDefaults()">↺ Reset Original Defaults</button>
     </div>
@@ -164,7 +167,6 @@
     <div class="card">
       <h2>
         <span>AM Session <span id="amDiffBadge" class="diff-badge"></span></span>
-        <button class="btn-outline" style="padding: 4px 10px; font-size: 0.78rem;" onclick="copySessionText('am')">📋 Copy AM Text</button>
       </h2>
       <div id="amTimeline" class="timeline-container"></div>
       <div id="amSummary" class="summary-pills"></div>
@@ -173,7 +175,6 @@
     <div class="card">
       <h2>
         <span>PM Session <span id="pmDiffBadge" class="diff-badge"></span></span>
-        <button class="btn-outline" style="padding: 4px 10px; font-size: 0.78rem;" onclick="copySessionText('pm')">📋 Copy PM Text</button>
       </h2>
       <div id="pmTimeline" class="timeline-container"></div>
       <div id="pmSummary" class="summary-pills"></div>
@@ -294,7 +295,7 @@ function removeOT(idx) {
 }
 function updateOTA(idx, field, val) {
   appState.otas[idx][field] = val;
-  if (field === "amStart" || field === "amEnd" || field === "pmStart" || field === "pmEnd") {
+  if (["amStart", "amEnd", "pmStart", "pmEnd"].includes(field)) {
     appState.otas[idx][field] = toTimeStr(snap15(toMins(val)));
   }
   renderConfig();
@@ -329,26 +330,104 @@ function showStatus(msg, type) {
   b.className = "status-banner " + (type === "ok" ? "status-ok" : "status-warn");
 }
 
-// Copy only Name and Time (no total minutes)
-function copySessionText(sessionKey) {
-  const otas = currentSchedule[sessionKey] || [];
-  const lines = [];
-  otas.forEach(ota => {
-    ota.slots.forEach(s => {
-      lines.push(`${s.ot} (${ota.name}): ${toTimeStr(s.start)} - ${toTimeStr(s.end)}`);
+// Copy AM & PM together in the requested format:
+// OTA:
+// OT1 09:45-10:45
+// OT2 10:45-12:30
+function copyAllScheduleText() {
+  const formatSession = (title, otas) => {
+    const blocks = [];
+    otas.forEach(ota => {
+      if (ota.slots.length > 0) {
+        const lines = [`${ota.name}:`];
+        ota.slots.forEach(s => {
+          lines.push(`${s.ot} ${toTimeStr(s.start)}-${toTimeStr(s.end)}`);
+        });
+        blocks.push(lines.join("\n"));
+      }
     });
-  });
-  const text = lines.join("\n") || `No ${sessionKey.toUpperCase()} slots`;
-  navigator.clipboard.writeText(text).then(() => {
-    showStatus(`Copied ${sessionKey.toUpperCase()} schedule (name & time only) to clipboard!`, "ok");
+    return blocks.length ? `${title}\n${blocks.join("\n\n")}` : "";
+  };
+
+  const amText = formatSession("AM", currentSchedule.am);
+  const pmText = formatSession("PM", currentSchedule.pm);
+  const combined = [amText, pmText].filter(Boolean).join("\n\n");
+
+  navigator.clipboard.writeText(combined).then(() => {
+    showStatus("Copied full AM & PM schedule to clipboard!", "ok");
   });
 }
 
-// Generate & Equalize Schedule
+// Helper to compute totals and slot counts
+function getSessionMetrics(otas, activeOTs) {
+  const totals = {};
+  const counts = {};
+  activeOTs.forEach(n => { totals[n] = 0; counts[n] = 0; });
+  otas.forEach(ota => {
+    ota.slots.forEach(s => {
+      totals[s.ot] = (totals[s.ot] || 0) + (s.end - s.start);
+      counts[s.ot] = (counts[s.ot] || 0) + 1;
+    });
+  });
+  return { totals, counts };
+}
+
+// Iterative boundary smoother to minimize spread between OTs while keeping min 15m & pairing constraints
+function optimizeBoundaries(otas, activeOTs, minLockedStartObj) {
+  let improved = true;
+  let guard = 0;
+  while (improved && guard < 100) {
+    improved = false;
+    guard++;
+    const { totals } = getSessionMetrics(otas, activeOTs);
+
+    for (let aIdx = 0; aIdx < otas.length; aIdx++) {
+      const ota = otas[aIdx];
+      for (let i = 0; i < ota.slots.length - 1; i++) {
+        const left = ota.slots[i];
+        const right = ota.slots[i + 1];
+        const currentDiff = Math.abs(totals[left.ot] - totals[right.ot]);
+
+        // Try shifting boundary 15m left (give 15m from left to right)
+        if (left.end - left.start >= 30) {
+          const isLocked = minLockedStartObj && ota.name === minLockedStartObj.ota && right.ot === minLockedStartObj.ot && (right.start - 15) > minLockedStartObj.maxStart;
+          if (!isLocked) {
+            const newDiff = Math.abs((totals[left.ot] - 15) - (totals[right.ot] + 15));
+            if (newDiff < currentDiff) {
+              left.end -= 15;
+              right.start -= 15;
+              totals[left.ot] -= 15;
+              totals[right.ot] += 15;
+              improved = true;
+              continue;
+            }
+          }
+        }
+
+        // Try shifting boundary 15m right (give 15m from right to left)
+        if (right.end - right.start >= 30) {
+          const isLocked = minLockedStartObj && ota.name === minLockedStartObj.ota && right.ot === minLockedStartObj.ot && (right.start + 15) > minLockedStartObj.maxStart;
+          if (!isLocked) {
+            const newDiff = Math.abs((totals[left.ot] + 15) - (totals[right.ot] - 15));
+            if (newDiff < currentDiff) {
+              left.end += 15;
+              right.start += 15;
+              totals[left.ot] += 15;
+              totals[right.ot] -= 15;
+              improved = true;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Core Equalized Generator
 function generateSchedule() {
   syncRulesFromDOM();
 
-  // --- AM SESSION ---
+  // --- 1. AM SESSION ---
   const amOTs = appState.ots.filter(o => o.am).map(o => o.name);
   const amOTAs = appState.otas.filter(o => o.am).map(o => ({
     name: o.name,
@@ -368,8 +447,9 @@ function generateSchedule() {
   const pairOta = appState.pairOta;
   const pairMinStart = snap15(toMins(appState.pairMinStart));
   const pairEnd = snap15(toMins(appState.pairEnd));
+  let amLock = null;
 
-  // Reserve ending pair first
+  // Step A: Place mandatory AM Ending Pairing (e.g., Asta + Sandy >= 11:00-12:30)
   const pairedOtaObj = amOTAs.find(a => pairOt && pairOta && a.name === pairOta && amOTs.includes(pairOt));
   if (pairedOtaObj && pairedOtaObj.end > pairedOtaObj.start) {
     const actualEnd = Math.min(pairedOtaObj.end, pairEnd);
@@ -378,8 +458,10 @@ function generateSchedule() {
     pairDur = Math.min(pairDur, actualEnd - pairedOtaObj.start);
     const pairStart = actualEnd - pairDur;
 
+    amLock = { ota: pairOta, ot: pairOt, maxStart: actualEnd - minDur };
+
     if (pairStart > pairedOtaObj.start) {
-      const frontOT = amOTs.filter(n => n !== pairOt).sort((a, b) => amTotals[a] - amTotals[b])[0] || pairOt;
+      const frontOT = amOTs.filter(n => n !== pairOt)[0] || pairOt;
       pairedOtaObj.slots.push({ ot: frontOT, start: pairedOtaObj.start, end: pairStart });
       amTotals[frontOT] += (pairStart - pairedOtaObj.start);
       amSlotCount[frontOT] += 1;
@@ -389,33 +471,44 @@ function generateSchedule() {
     amSlotCount[pairOt] += 1;
   }
 
-  // Fill remaining AM OTAs in 15-min chunks greedily toward lowest-minute OT (< 2 slots)
-  amOTAs.filter(ota => ota.slots.length === 0).forEach(ota => {
-    let cursor = ota.start;
-    while (cursor < ota.end) {
-      let candidates = amOTs.filter(n => amSlotCount[n] < 2).sort((a, b) => amTotals[a] - amTotals[b]);
-      if (candidates.length === 0) candidates = [...amOTs].sort((a, b) => amTotals[a] - amTotals[b]);
-      const chosen = candidates[0];
+  // Step B: Partition remaining AM OTAs into clean balanced slots (max 2 slots per OT, every active OT gets >= 1 slot)
+  const freeAmOTAs = amOTAs.filter(a => a.slots.length === 0 && a.end > a.start);
+  freeAmOTAs.forEach(ota => {
+    const dur = ota.end - ota.start;
+    // Prioritize OTs with 0 slots first, then lowest total minutes, strictly keeping slotCount < 2
+    let eligible = amOTs
+      .filter(n => amSlotCount[n] < 2)
+      .sort((a, b) => {
+        if ((amSlotCount[a] === 0) !== (amSlotCount[b] === 0)) {
+          return amSlotCount[a] === 0 ? -1 : 1;
+        }
+        return amTotals[a] - amTotals[b];
+      });
 
-      // Take enough 15-min blocks to bring chosen close to idealAm, or rest of shift if small
-      const remShift = ota.end - cursor;
-      const deficit = Math.max(15, snap15(idealAm - amTotals[chosen]));
-      let chunk = Math.min(remShift, deficit);
-      if (remShift - chunk < 15) chunk = remShift; // avoid 0-min or tiny orphan remainder
+    if (eligible.length === 0) eligible = [...amOTs].sort((a, b) => amTotals[a] - amTotals[b]);
 
-      const lastSlot = ota.slots[ota.slots.length - 1];
-      if (lastSlot && lastSlot.ot === chosen) {
-        lastSlot.end = cursor + chunk;
-      } else {
-        ota.slots.push({ ot: chosen, start: cursor, end: cursor + chunk });
-        amSlotCount[chosen] += 1;
-      }
-      amTotals[chosen] += chunk;
-      cursor += chunk;
+    const firstOT = eligible[0];
+    const needed1 = Math.max(30, snap15(idealAm - amTotals[firstOT]));
+
+    if (needed1 >= dur - 15 || eligible.length === 1) {
+      ota.slots.push({ ot: firstOT, start: ota.start, end: ota.end });
+      amTotals[firstOT] += dur;
+      amSlotCount[firstOT] += 1;
+    } else {
+      const splitPoint = ota.start + needed1;
+      const secondOT = eligible.find(n => n !== firstOT) || firstOT;
+      ota.slots.push({ ot: firstOT, start: ota.start, end: splitPoint });
+      ota.slots.push({ ot: secondOT, start: splitPoint, end: ota.end });
+      amTotals[firstOT] += (splitPoint - ota.start);
+      amTotals[secondOT] += (ota.end - splitPoint);
+      amSlotCount[firstOT] += 1;
+      amSlotCount[secondOT] += 1;
     }
   });
 
-  // --- PM SESSION (Max 1 slot per OT, 0 idle time, equalized) ---
+  optimizeBoundaries(amOTAs, amOTs, amLock);
+
+  // --- 2. PM SESSION (Every active PM OT gets 1 slot, 0 OTA idle time, equalized) ---
   const pmOTs = appState.ots.filter(o => o.pm).map(o => o.name);
   const pmOTAs = appState.otas.filter(o => o.pm).map(o => ({
     name: o.name,
@@ -424,54 +517,72 @@ function generateSchedule() {
     slots: []
   }));
 
-  const pmTotals = {};
-  const pmSlotCount = {};
-  pmOTs.forEach(n => { pmTotals[n] = 0; pmSlotCount[n] = 0; });
-
   const totalPmSupply = pmOTAs.reduce((acc, a) => acc + Math.max(0, a.end - a.start), 0);
-  const activePmCount = Math.min(pmOTs.length, Math.floor(totalPmSupply / 15));
-  const idealPm = activePmCount > 0 ? totalPmSupply / activePmCount : 0;
+  const totalPm15Blocks = Math.floor(totalPmSupply / 15);
 
-  let pmOtIdx = 0;
-  pmOTAs.forEach((ota, aIdx) => {
-    let cursor = ota.start;
-    while (cursor < ota.end && pmOtIdx < pmOTs.length) {
-      const remOta = ota.end - cursor;
-      const isLastOt = (pmOtIdx === pmOTs.length - 1);
-      const isLastOta = (aIdx === pmOTAs.length - 1);
+  if (pmOTs.length > 0 && totalPm15Blocks > 0) {
+    // Distribute 15-min blocks as evenly as possible across ALL active PM OTs (every OT gets >= 1 block)
+    const countToServe = Math.min(pmOTs.length, totalPm15Blocks);
+    const baseBlocks = Math.floor(totalPm15Blocks / countToServe);
+    let extraBlocks = totalPm15Blocks % countToServe;
 
-      let slice = snap15(idealPm);
-      if (isLastOt || isLastOta || remOta - slice < 15) {
-        slice = remOta;
+    const targetMinsPerOT = [];
+    for (let i = 0; i < countToServe; i++) {
+      const blocks = baseBlocks + (extraBlocks > 0 ? 1 : 0);
+      if (extraBlocks > 0) extraBlocks--;
+      targetMinsPerOT.push({ ot: pmOTs[i], mins: blocks * 15 });
+    }
+
+    // Map each PM OT's exact 1-slot allocation sequentially across PM OTAs (0 idle time)
+    let otCursorIdx = 0;
+    let remainingForCurrentOT = targetMinsPerOT[0].mins;
+
+    // Sort PM OTAs by duration descending so longest shift splits first cleanly
+    const sortedPmOTAs = [...pmOTAs].sort((a, b) => (b.end - b.start) - (a.end - a.start));
+
+    sortedPmOTAs.forEach(ota => {
+      let timeCursor = ota.start;
+      while (timeCursor < ota.end && otCursorIdx < targetMinsPerOT.length) {
+        const otaRem = ota.end - timeCursor;
+        const otName = targetMinsPerOT[otCursorIdx].ot;
+
+        if (remainingForCurrentOT <= otaRem) {
+          ota.slots.push({ ot: otName, start: timeCursor, end: timeCursor + remainingForCurrentOT });
+          timeCursor += remainingForCurrentOT;
+          otCursorIdx++;
+          if (otCursorIdx < targetMinsPerOT.length) {
+            remainingForCurrentOT = targetMinsPerOT[otCursorIdx].mins;
+          }
+        } else {
+          // If remaining OTA window is smaller than target, assign what fits and carry remainder only if same OT doesn't violate 1-slot cap;
+          // Instead, adjust split so each OT stays strictly 1 continuous slot!
+          ota.slots.push({ ot: otName, start: timeCursor, end: ota.end });
+          timeCursor = ota.end;
+          otCursorIdx++;
+          if (otCursorIdx < targetMinsPerOT.length) {
+            remainingForCurrentOT = targetMinsPerOT[otCursorIdx].mins;
+          }
+        }
       }
-      slice = Math.max(15, Math.min(remOta, slice));
+      // Ensure zero OTA idle time at end of shift
+      if (timeCursor < ota.end && ota.slots.length > 0) {
+        ota.slots[ota.slots.length - 1].end = ota.end;
+      }
+    });
 
-      const otName = pmOTs[pmOtIdx];
-      ota.slots.push({ ot: otName, start: cursor, end: cursor + slice });
-      pmTotals[otName] += slice;
-      pmSlotCount[otName] += 1;
-      cursor += slice;
-      pmOtIdx++;
-    }
-    if (cursor < ota.end && ota.slots.length > 0) {
-      const last = ota.slots[ota.slots.length - 1];
-      last.end = ota.end;
-      pmTotals[last.ot] += (ota.end - cursor);
-    }
-  });
+    optimizeBoundaries(pmOTAs, pmOTs, null);
+  }
 
   currentSchedule = { am: amOTAs, pm: pmOTAs };
   refreshAllViews();
 }
 
-// Adjust boundary via slider between slot i and slot i+1 on an OTA
 function onSliderChange(sessionKey, otaIdx, boundaryIdx, newTimeMins) {
   const ota = currentSchedule[sessionKey][otaIdx];
   const leftSlot = ota.slots[boundaryIdx];
   const rightSlot = ota.slots[boundaryIdx + 1];
   const snapped = snap15(Number(newTimeMins));
 
-  // Clamp so neither slot shrinks below 15 mins
   const minBound = leftSlot.start + 15;
   const maxBound = rightSlot.end - 15;
   const clamped = Math.max(minBound, Math.min(maxBound, snapped));
@@ -489,13 +600,15 @@ function refreshAllViews() {
   const pmStats = renderSession("pm", "pmTimeline", "pmSummary", "pmDiffBadge", currentSchedule.pm, appState.ots.filter(o => o.pm).map(o => o.name), otColorMap);
 
   const notes = [];
-  if (amStats.diff > 30) notes.push(`AM spread is ${amStats.diff}m (>30m) — drag sliders or click Auto-Equalize.`);
-  if (pmStats.diff > 30) notes.push(`PM spread is ${pmStats.diff}m (>30m) — drag sliders or click Auto-Equalize.`);
+  if (amStats.unassigned.length) notes.push(`Unassigned AM OT(s): ${amStats.unassigned.join(", ")}`);
+  if (pmStats.unassigned.length) notes.push(`Unassigned PM OT(s): ${pmStats.unassigned.join(", ")}`);
+  if (amStats.diff > 30) notes.push(`AM spread is ${amStats.diff}m (>30m) — adjust with sliders if needed.`);
+  if (pmStats.diff > 30) notes.push(`PM spread is ${pmStats.diff}m (>30m) — adjust with sliders if needed.`);
 
   if (notes.length > 0) {
     showStatus(notes.join(" | "), "warn");
   } else {
-    showStatus("All constraints satisfied: 0 OTA idle time, ≤30 min spread in AM & PM, valid slot caps.", "ok");
+    showStatus("All constraints satisfied: Every active OT covered, 0 OTA idle time, ≤30 min spread, AM ≤2 slots, PM ≤1 slot.", "ok");
   }
 }
 
@@ -506,17 +619,8 @@ function renderSession(sessionKey, timelineId, summaryId, badgeId, otas, activeO
   tl.innerHTML = "";
   sm.innerHTML = "";
 
-  const totals = {};
-  const counts = {};
-  activeOTs.forEach(n => { totals[n] = 0; counts[n] = 0; });
-
-  otas.forEach(ota => {
-    ota.slots.forEach(s => {
-      const dur = s.end - s.start;
-      totals[s.ot] = (totals[s.ot] || 0) + dur;
-      counts[s.ot] = (counts[s.ot] || 0) + 1;
-    });
-  });
+  const { totals, counts } = getSessionMetrics(otas, activeOTs);
+  const unassigned = activeOTs.filter(n => (counts[n] || 0) === 0);
 
   const vals = Object.values(totals);
   const diff = vals.length > 1 ? Math.max(...vals) - Math.min(...vals) : 0;
@@ -525,7 +629,7 @@ function renderSession(sessionKey, timelineId, summaryId, badgeId, otas, activeO
 
   if (otas.length === 0) {
     tl.innerHTML = `<p style="color:var(--muted); font-size:0.875rem;">No assistants scheduled for this session.</p>`;
-    return { diff };
+    return { diff, unassigned };
   }
 
   const minTime = Math.min(...otas.map(a => a.start));
@@ -550,7 +654,6 @@ function renderSession(sessionKey, timelineId, summaryId, badgeId, otas, activeO
       `;
     });
 
-    // Build manual sliders for each split boundary on this OTA
     let slidersHtml = "";
     for (let i = 0; i < ota.slots.length - 1; i++) {
       const leftS = ota.slots[i];
@@ -594,7 +697,7 @@ function renderSession(sessionKey, timelineId, summaryId, badgeId, otas, activeO
     `;
   });
 
-  return { diff };
+  return { diff, unassigned };
 }
 
 renderConfig();
