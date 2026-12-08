@@ -1,1637 +1,751 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OT & OTA Session Scheduler</title>
-  <style>
-    :root {
-      --primary: #0f766e;
-      --primary-hover: #115e59;
-      --primary-light: #ccfbf1;
-      --secondary: #2563eb;
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --danger: #dc2626;
-      --danger-bg: #fef2f2;
-      --warning: #d97706;
-      --warning-bg: #fffbeb;
-      --success: #059669;
-      --success-bg: #ecfdf5;
-    }
-
-    * {
-      box-sizing: border-box;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-
-    header {
-      background: var(--primary);
-      color: white;
-      padding: 1rem 1.5rem;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 1rem;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.08);
-    }
-
-    header h1 {
-      margin: 0;
-      font-size: 1.35rem;
-      font-weight: 700;
-    }
-
-    header p {
-      margin: 0.15rem 0 0;
-      font-size: 0.85rem;
-      opacity: 0.9;
-    }
-
-    .header-actions {
-      display: flex;
-      gap: 0.6rem;
-      flex-wrap: wrap;
-    }
-
-    button {
-      cursor: pointer;
-      border: none;
-      border-radius: 6px;
-      padding: 0.55rem 1rem;
-      font-size: 0.875rem;
-      font-weight: 600;
-      transition: all 0.15s ease;
-    }
-
-    .btn-primary {
-      background: var(--primary);
-      color: white;
-    }
-    .btn-primary:hover { background: var(--primary-hover); }
-
-    .btn-white {
-      background: white;
-      color: var(--primary);
-    }
-    .btn-white:hover { background: #f1f5f9; }
-
-    .btn-secondary {
-      background: var(--secondary);
-      color: white;
-    }
-    .btn-secondary:hover { background: #1d4ed8; }
-
-    .btn-outline {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
-    .btn-outline:hover { background: #f1f5f9; }
-
-    .btn-danger-outline {
-      background: transparent;
-      border: 1px solid #fecaca;
-      color: var(--danger);
-      padding: 0.3rem 0.6rem;
-      font-size: 0.78rem;
-    }
-    .btn-danger-outline:hover { background: var(--danger-bg); }
-
-    .container {
-      max-width: 1440px;
-      margin: 1.5rem auto;
-      padding: 0 1.25rem;
-      display: grid;
-      grid-template-columns: 380px 1fr;
-      gap: 1.5rem;
-      align-items: start;
-    }
-
-    @media (max-width: 1024px) {
-      .container {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1.25rem;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-      margin-bottom: 1.25rem;
-    }
-
-    .card h2 {
-      margin: 0 0 0.85rem;
-      font-size: 1.05rem;
-      color: var(--primary);
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 0.5rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-
-    .card h3 {
-      margin: 1.1rem 0 0.5rem;
-      font-size: 0.85rem;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      color: var(--muted);
-    }
-
-    .staff-row {
-      display: grid;
-      grid-template-columns: 14px 1fr auto auto auto;
-      gap: 0.45rem;
-      align-items: center;
-      padding: 0.45rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      margin-bottom: 0.45rem;
-      background: #fafafa;
-    }
-
-    .color-dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      display: inline-block;
-      flex-shrink: 0;
-    }
-
-    .ota-row {
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-      padding: 0.55rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      margin-bottom: 0.55rem;
-      background: #fafafa;
-    }
-
-    .ota-top {
-      display: grid;
-      grid-template-columns: 1fr auto auto auto;
-      gap: 0.45rem;
-      align-items: center;
-    }
-
-    .ota-times {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.5rem;
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-
-    .time-pair {
-      display: flex;
-      align-items: center;
-      gap: 0.25rem;
-      background: white;
-      padding: 0.25rem 0.4rem;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-    }
-
-    input[type="text"], select {
-      padding: 0.35rem 0.5rem;
-      border: 1px solid #cbd5e1;
-      border-radius: 5px;
-      font-size: 0.85rem;
-      width: 100%;
-    }
-
-    .checkbox-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      font-size: 0.78rem;
-      font-weight: 600;
-      padding: 0.25rem 0.45rem;
-      border-radius: 4px;
-      background: white;
-      border: 1px solid #cbd5e1;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .checkbox-pill input {
-      margin: 0;
-      cursor: pointer;
-    }
-
-    .rule-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.65rem;
-      margin-top: 0.5rem;
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
-    .form-group label {
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--muted);
-    }
-
-    /* Colourful Visual Timeline */
-    .timeline-wrapper {
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.85rem 1rem;
-      margin-bottom: 1rem;
-    }
-
-    .timeline-header-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 0.65rem;
-    }
-
-    .timeline-title {
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .timeline-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-
-    .legend-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      font-size: 0.75rem;
-      font-weight: 600;
-      background: white;
-      padding: 0.15rem 0.5rem;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-    }
-
-    .timeline-axis {
-      display: grid;
-      grid-template-columns: 95px 1fr;
-      gap: 0.75rem;
-      margin-bottom: 0.35rem;
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .timeline-ticks {
-      position: relative;
-      height: 18px;
-    }
-
-    .timeline-tick-label {
-      position: absolute;
-      transform: translateX(-50%);
-      white-space: nowrap;
-    }
-
-    .timeline-tick-label:first-child {
-      transform: translateX(0);
-    }
-
-    .timeline-tick-label:last-child {
-      transform: translateX(-100%);
-    }
-
-    .timeline-row {
-      display: grid;
-      grid-template-columns: 95px 1fr;
-      gap: 0.75rem;
-      align-items: center;
-      margin-bottom: 0.5rem;
-    }
-
-    .timeline-row:last-child {
-      margin-bottom: 0;
-    }
-
-    .timeline-ota-name {
-      font-weight: 700;
-      font-size: 0.85rem;
-      color: var(--text);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .timeline-track {
-      position: relative;
-      height: 36px;
-      background: #f1f5f9;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      overflow: hidden;
-    }
-
-    .timeline-gridline {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 1px;
-      background: rgba(148, 163, 184, 0.35);
-      pointer-events: none;
-    }
-
-    .timeline-block {
-      position: absolute;
-      top: 3px;
-      bottom: 3px;
-      border-radius: 5px;
-      color: white;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      padding: 0 4px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      line-height: 1.15;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.18);
-      border: 1px solid rgba(255,255,255,0.45);
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      transition: left 0.1s ease, width 0.1s ease;
-    }
-
-    .timeline-block span.sub-time {
-      font-size: 0.65rem;
-      font-weight: 500;
-      opacity: 0.92;
-    }
-
-    /* Schedule Display */
-    .session-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 1rem;
-    }
-
-    .ota-schedule-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
-      gap: 1rem;
-    }
-
-    .ota-card {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.85rem;
-      background: #fdfdfd;
-    }
-
-    .ota-card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 0.6rem;
-      padding-bottom: 0.4rem;
-      border-bottom: 2px solid var(--primary-light);
-    }
-
-    .ota-card-title {
-      font-weight: 700;
-      font-size: 1rem;
-      color: var(--primary);
-    }
-
-    .ota-shift-badge {
-      font-size: 0.75rem;
-      background: var(--primary-light);
-      color: var(--primary-hover);
-      padding: 0.15rem 0.5rem;
-      border-radius: 999px;
-      font-weight: 600;
-    }
-
-    .slot-item {
-      background: white;
-      border: 1px solid #cbd5e1;
-      border-left-width: 5px;
-      border-radius: 6px;
-      padding: 0.65rem;
-      margin-bottom: 0.65rem;
-    }
-
-    .slot-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.45rem;
-    }
-
-    .slot-time-display {
-      font-weight: 700;
-      font-size: 0.88rem;
-      font-variant-numeric: tabular-nums;
-      color: var(--text);
-    }
-
-    .slider-controls {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-      margin-top: 0.4rem;
-    }
-
-    .slider-row {
-      display: grid;
-      grid-template-columns: 42px 1fr 48px;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--primary);
-      cursor: pointer;
-    }
-
-    /* Summary & Equalization Bar */
-    .ot-summary-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 0.65rem;
-      margin-top: 0.5rem;
-    }
-
-    .ot-stat-box {
-      border: 1px solid var(--border);
-      border-left-width: 4px;
-      border-radius: 6px;
-      padding: 0.55rem 0.75rem;
-      background: #f8fafc;
-    }
-
-    .ot-stat-name {
-      font-weight: 700;
-      font-size: 0.88rem;
-    }
-
-    .ot-stat-detail {
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-
-    .status-banner {
-      padding: 0.65rem 0.9rem;
-      border-radius: 6px;
-      font-size: 0.83rem;
-      margin-bottom: 0.85rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
-    .status-ok {
-      background: var(--success-bg);
-      color: #065f46;
-      border: 1px solid #a7f3d0;
-    }
-
-    .status-warn {
-      background: var(--warning-bg);
-      color: #92400e;
-      border: 1px solid #fde68a;
-    }
-
-    .status-err {
-      background: var(--danger-bg);
-      color: #991b1b;
-      border: 1px solid #fecaca;
-    }
-
-    /* Separated Export Grid */
-    .export-split-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-    }
-
-    @media (max-width: 768px) {
-      .export-split-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .export-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 0.45rem;
-    }
-
-    .export-panel-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .export-panel-title {
-      font-weight: 700;
-      font-size: 0.9rem;
-      color: var(--primary);
-    }
-
-    textarea.export-box {
-      width: 100%;
-      min-height: 210px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.88rem;
-      padding: 0.75rem;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      background: #f8fafc;
-      resize: vertical;
-    }
-
-    .toast {
-      position: fixed;
-      bottom: 1.25rem;
-      right: 1.25rem;
-      background: #0f172a;
-      color: white;
-      padding: 0.65rem 1.1rem;
-      border-radius: 8px;
-      font-size: 0.875rem;
-      font-weight: 600;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
-      opacity: 0;
-      transform: translateY(10px);
-      pointer-events: none;
-      transition: all 0.2s ease;
-      z-index: 100;
-    }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .btn-sm {
-      padding: 0.28rem 0.6rem;
-      font-size: 0.76rem;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OT / OTA Manpower Allocation System</title>
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --muted: #64748b;
+    --danger: #ef4444;
+    --success: #10b981;
+    --warning: #f59e0b;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font-size: 14px; }
+  .container { max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+  .card-header { font-weight: 700; font-size: 1.05rem; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 850px) { .grid-2 { grid-template-columns: 1fr; } }
+  
+  button { background: var(--primary); color: #fff; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.85rem; transition: 0.15s; }
+  button:hover { background: var(--primary-dark); }
+  button.secondary { background: #e2e8f0; color: var(--text); }
+  button.secondary:hover { background: #cbd5e1; }
+  button.success { background: var(--success); }
+  button.danger { background: var(--danger); padding: 4px 8px; font-size: 0.75rem; }
+  button.sm { padding: 4px 10px; font-size: 0.8rem; }
+
+  input[type="text"], input[type="time"], select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 5px; font-size: 0.85rem; }
+  .staff-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+  .badge { padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; background: #e0e7ff; color: #3730a3; }
+
+  .session-box { border-top: 4px solid var(--primary); }
+  .session-box.pm { border-top-color: #8b5cf6; }
+
+  /* Timeline */
+  .timeline-container { margin: 14px 0; border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: #fcfcfd; }
+  .timeline-axis { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-bottom: 8px; padding-left: 85px; }
+  .timeline-row { display: flex; align-items: center; margin-bottom: 8px; }
+  .timeline-label { width: 85px; font-weight: 600; font-size: 0.85rem; flex-shrink: 0; }
+  .timeline-track { flex: 1; height: 28px; background: #e2e8f0; border-radius: 5px; position: relative; overflow: hidden; }
+  .timeline-block { position: absolute; top: 0; height: 100%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.75rem; font-weight: 600; border-right: 1px solid rgba(255,255,255,0.4); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 4px; }
+
+  /* Slot Editor & Sliders */
+  .ota-card { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; background: #f8fafc; }
+  .ota-card-header { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 8px; }
+  .slot-item { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-bottom: 6px; }
+  .slot-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .slider-group { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; }
+  .slider-group input[type="range"] { flex: 1; cursor: pointer; }
+
+  /* Summary & Alerts */
+  .ot-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .ot-pill { padding: 5px 10px; border-radius: 6px; font-size: 0.8rem; border: 1px solid var(--border); background: #fff; }
+  .alert-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; margin-top: 8px; }
+  .alert-box.ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+
+  textarea { width: 100%; height: 220px; font-family: monospace; font-size: 0.9rem; padding: 10px; border: 1px solid var(--border); border-radius: 6px; resize: vertical; }
+</style>
 </head>
 <body>
 
-<header>
-  <div>
-    <h1>OT &amp; OTA Session Scheduler</h1>
-    <p>15-minute intervals &bull; Zero assistant idle time &bull; Non-consecutive OT slots &bull; Equalized OT support</p>
-  </div>
-  <div class="header-actions">
-    <button class="btn-white" onclick="autoGenerateAll()">&#9881; Auto-Generate Schedule</button>
-    <button class="btn-white" onclick="saveDefaults()">&#128190; Save as New Default</button>
-    <button class="btn-outline" style="color:white;border-color:rgba(255,255,255,0.4)" onclick="resetFactoryDefaults()">Reset Defaults</button>
-  </div>
-</header>
-
 <div class="container">
-  <!-- LEFT COLUMN: CONFIGURATION -->
-  <div>
-    <!-- OT ROSTER -->
-    <div class="card">
-      <h2>
-        <span>1. Occupational Therapists (OT)</span>
-        <button class="btn-outline btn-sm" onclick="addOT()">+ Add OT</button>
-      </h2>
-      <div id="ot-list"></div>
+  <h1>
+    <span>OT / OTA Manpower Allocation</span>
+    <div style="display:flex; gap:8px;">
+      <button class="success" onclick="saveDefaults()">Save Default Settings</button>
+      <button class="secondary" onclick="resetDefaults()">Reset Factory Defaults</button>
+    </div>
+  </h1>
+
+  <!-- ROSTER & RULES SETTINGS -->
+  <div class="card">
+    <div class="card-header">
+      <span>1. Roster & Special Pairing Configuration</span>
+      <span style="font-size:0.8rem; font-weight:400; color:var(--muted);">Changes auto-apply; click "Save Default Settings" to persist permanently.</span>
+    </div>
+    <div class="grid-2">
+      <div>
+        <strong>Occupational Therapists (OT)</strong>
+        <div id="ot-list" style="margin-top:8px;"></div>
+        <button class="sm secondary" onclick="addOT()">+ Add OT</button>
+      </div>
+      <div>
+        <strong>Occupational Therapy Assistants (OTA / PCA)</strong>
+        <div id="ota-list" style="margin-top:8px;"></div>
+        <button class="sm secondary" onclick="addOTA()">+ Add OTA</button>
+      </div>
     </div>
 
-    <!-- OTA ROSTER -->
-    <div class="card">
-      <h2>
-        <span>2. Assistants (OTA / PCA)</span>
-        <button class="btn-outline btn-sm" onclick="addOTA()">+ Add OTA</button>
-      </h2>
-      <div id="ota-list"></div>
-    </div>
-
-    <!-- SPECIAL ENDING SLOT RULE -->
-    <div class="card">
-      <h2>3. AM Ending Slot Pairing Rule</h2>
-      <div class="checkbox-pill" style="margin-bottom:0.65rem;">
-        <input type="checkbox" id="rule-enabled" onchange="updateRuleFromUI()" />
-        <label for="rule-enabled">Enable Specific OT + OTA AM Ending Slot</label>
+    <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); display:flex; flex-wrap:wrap; gap:16px; align-items:center;">
+      <div>
+        <label><strong>AM Ending Pair (OT):</strong></label>
+        <select id="special-ot" onchange="updateSpecialRule()"></select>
       </div>
-      <div class="rule-grid">
-        <div class="form-group">
-          <label>Target OT</label>
-          <select id="rule-ot" onchange="updateRuleFromUI()"></select>
-        </div>
-        <div class="form-group">
-          <label>Assigned OTA (PCA)</label>
-          <select id="rule-ota" onchange="updateRuleFromUI()"></select>
-        </div>
-        <div class="form-group">
-          <label>Min Start Time</label>
-          <select id="rule-start" onchange="updateRuleFromUI()"></select>
-        </div>
-        <div class="form-group">
-          <label>End Time (AM Close)</label>
-          <select id="rule-end" onchange="updateRuleFromUI()"></select>
-        </div>
+      <div>
+        <label><strong>Matched OTA:</strong></label>
+        <select id="special-ota" onchange="updateSpecialRule()"></select>
       </div>
-      <p style="font-size:0.75rem;color:var(--muted);margin:0.55rem 0 0;">
-        Guarantees the selected OTA ends the AM session with the target OT for at least this window (duration can expand earlier if needed for equalization).
-      </p>
+      <div>
+        <label><strong>Min AM End Slot Period:</strong></label>
+        <input type="time" id="special-start" step="900" onchange="updateSpecialRule()"> to
+        <input type="time" id="special-end" step="900" onchange="updateSpecialRule()">
+        <span style="font-size:0.75rem; color:var(--muted);">(Can start earlier, must reach end)</span>
+      </div>
     </div>
   </div>
 
-  <!-- RIGHT COLUMN: SCHEDULE & EXPORT -->
-  <div>
+  <!-- AM & PM SESSIONS -->
+  <div class="grid-2">
     <!-- AM SESSION -->
-    <div class="card">
-      <div class="session-header">
-        <h2 style="border:none;margin:0;padding:0;">AM Session Schedule</h2>
-        <button class="btn-primary btn-sm" onclick="generateSession('AM')">Re-Balance AM</button>
+    <div class="card session-box">
+      <div class="card-header">
+        <span>AM Session</span>
+        <button onclick="generateSession('AM')">Re-balance AM</button>
       </div>
-      <div id="am-validation"></div>
       <div id="am-timeline"></div>
-      <div id="am-schedule-grid" class="ota-schedule-grid"></div>
-      <h3>AM OT Equalization Summary (Max 2 slots/OT &bull; Non-consecutive &bull; Diff &le; 30m)</h3>
-      <div id="am-ot-summary" class="ot-summary-grid"></div>
+      <div id="am-editor"></div>
+      <div id="am-summary"></div>
+      <div id="am-alerts"></div>
     </div>
 
     <!-- PM SESSION -->
-    <div class="card">
-      <div class="session-header">
-        <h2 style="border:none;margin:0;padding:0;">PM Session Schedule</h2>
-        <button class="btn-primary btn-sm" onclick="generateSession('PM')">Re-Balance PM</button>
+    <div class="card session-box pm">
+      <div class="card-header">
+        <span>PM Session</span>
+        <button style="background:#8b5cf6;" onclick="generateSession('PM')">Re-balance PM</button>
       </div>
-      <div id="pm-validation"></div>
       <div id="pm-timeline"></div>
-      <div id="pm-schedule-grid" class="ota-schedule-grid"></div>
-      <h3>PM OT Equalization Summary (Max 1 slot/OT &bull; Non-consecutive &bull; Diff &le; 30m)</h3>
-      <div id="pm-ot-summary" class="ot-summary-grid"></div>
+      <div id="pm-editor"></div>
+      <div id="pm-summary"></div>
+      <div id="pm-alerts"></div>
     </div>
+  </div>
 
-    <!-- SEPARATED TEXT EXPORT -->
-    <div class="card">
-      <h2>
-        <span>Copy Schedule Result (AM &amp; PM Separated)</span>
-        <button class="btn-secondary btn-sm" onclick="copyCombinedText()">&#128203; Copy Both (AM + PM)</button>
-      </h2>
-      <p style="font-size:0.8rem;color:var(--muted);margin:0 0 0.75rem;">
-        AM and PM results are separated below without total minutes:
-      </p>
-      <div class="export-split-grid">
-        <div class="export-panel">
-          <div class="export-panel-header">
-            <span class="export-panel-title">AM Session Result</span>
-            <button class="btn-outline btn-sm" onclick="copySessionText('AM')">&#128203; Copy AM</button>
-          </div>
-          <textarea id="export-textarea-am" class="export-box" readonly></textarea>
-        </div>
-        <div class="export-panel">
-          <div class="export-panel-header">
-            <span class="export-panel-title">PM Session Result</span>
-            <button class="btn-outline btn-sm" onclick="copySessionText('PM')">&#128203; Copy PM</button>
-          </div>
-          <textarea id="export-textarea-pm" class="export-box" readonly></textarea>
-        </div>
-      </div>
+  <!-- EXPORT SECTION -->
+  <div class="card">
+    <div class="card-header">
+      <span>Export Schedule (Text Format)</span>
+      <button onclick="copyExport()">Copy AM & PM Text</button>
     </div>
+    <textarea id="export-box" readonly></textarea>
   </div>
 </div>
 
-<div id="toast" class="toast"></div>
-
 <script>
-  // --- DISTINCT COLOUR PALETTE FOR OTs ---
-  const OT_COLORS = [
-    '#0284c7', // Sky Blue
-    '#7c3aed', // Vivid Violet
-    '#d97706', // Warm Amber
-    '#059669', // Emerald Green
-    '#e11d48', // Rose Red
-    '#0891b2', // Cyan
-    '#4f46e5', // Indigo
-    '#c026d3', // Fuchsia
-    '#65a30d', // Lime Green
-    '#ea580c'  // Burnt Orange
-  ];
+const OT_COLORS = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#4f46e5'];
 
-  function getOTColor(otId) {
-    const idx = state.ots.findIndex(o => o.id === otId);
-    if (idx === -1) return '#475569';
-    return OT_COLORS[idx % OT_COLORS.length];
+const FACTORY_DEFAULTS = {
+  ots: [
+    { id: 'ot1', name: 'Henry', am: true, pm: true },
+    { id: 'ot2', name: 'Asta', am: true, pm: true },
+    { id: 'ot3', name: 'Shalom', am: true, pm: true },
+    { id: 'ot4', name: 'Rainbow', am: true, pm: true },
+    { id: 'ot5', name: 'Julia', am: true, pm: false }
+  ],
+  otas: [
+    { id: 'ota1', name: 'Sandy', am: true, amStart: '09:15', amEnd: '12:30', pm: true, pmStart: '15:00', pmEnd: '16:00' },
+    { id: 'ota2', name: 'Martin', am: true, amStart: '09:15', amEnd: '12:30', pm: true, pmStart: '13:30', pmEnd: '16:00' },
+    { id: 'ota3', name: 'Sunny', am: true, amStart: '09:15', amEnd: '12:30', pm: false, pmStart: '13:30', pmEnd: '16:00' },
+    { id: 'ota4', name: 'Charlotte', am: true, amStart: '09:15', amEnd: '12:30', pm: false, pmStart: '13:30', pmEnd: '16:00' }
+  ],
+  special: {
+    otId: 'ot2',   // Asta
+    otaId: 'ota1', // Sandy
+    minStart: '11:00',
+    end: '12:30'
+  }
+};
+
+let config = JSON.parse(localStorage.getItem('ot_ota_config_v1')) || JSON.parse(JSON.stringify(FACTORY_DEFAULTS));
+let schedule = { AM: {}, PM: {} }; // { AM: { otaId: [ { otId, start, end } ] } }
+
+// --- TIME HELPERS (Minutes from midnight) ---
+function toMins(t) {
+  if (!t) return 0;
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+}
+function fromMins(m) {
+  const h = Math.floor(m / 60);
+  const min = m % 60;
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+function snap15(m) {
+  return Math.round(m / 15) * 15;
+}
+
+// --- CONFIG UI ---
+function renderConfig() {
+  const otDiv = document.getElementById('ot-list');
+  otDiv.innerHTML = config.ots.map((ot, i) => `
+    <div class="staff-row">
+      <span style="width:14px;height:14px;border-radius:3px;background:${OT_COLORS[i % OT_COLORS.length]};display:inline-block;"></span>
+      <input type="text" value="${ot.name}" style="width:110px;" onchange="config.ots[${i}].name=this.value; refreshAll();">
+      <label><input type="checkbox" ${ot.am ? 'checked' : ''} onchange="config.ots[${i}].am=this.checked; generateAll();"> AM</label>
+      <label><input type="checkbox" ${ot.pm ? 'checked' : ''} onchange="config.ots[${i}].pm=this.checked; generateAll();"> PM</label>
+      <button class="danger" onclick="removeOT(${i})">✕</button>
+    </div>
+  `).join('');
+
+  const otaDiv = document.getElementById('ota-list');
+  otaDiv.innerHTML = config.otas.map((ota, i) => `
+    <div class="staff-row">
+      <input type="text" value="${ota.name}" style="width:100px;" onchange="config.otas[${i}].name=this.value; refreshAll();">
+      <label><input type="checkbox" ${ota.am ? 'checked' : ''} onchange="config.otas[${i}].am=this.checked; generateSession('AM');"> AM</label>
+      <input type="time" step="900" value="${ota.amStart}" ${!ota.am?'disabled':''} onchange="config.otas[${i}].amStart=fromMins(snap15(toMins(this.value))); generateSession('AM');">
+      <span>-</span>
+      <input type="time" step="900" value="${ota.amEnd}" ${!ota.am?'disabled':''} onchange="config.otas[${i}].amEnd=fromMins(snap15(toMins(this.value))); generateSession('AM');">
+      <label><input type="checkbox" ${ota.pm ? 'checked' : ''} onchange="config.otas[${i}].pm=this.checked; generateSession('PM');"> PM</label>
+      <input type="time" step="900" value="${ota.pmStart}" ${!ota.pm?'disabled':''} onchange="config.otas[${i}].pmStart=fromMins(snap15(toMins(this.value))); generateSession('PM');">
+      <span>-</span>
+      <input type="time" step="900" value="${ota.pmEnd}" ${!ota.pm?'disabled':''} onchange="config.otas[${i}].pmEnd=fromMins(snap15(toMins(this.value))); generateSession('PM');">
+      <button class="danger" onclick="removeOTA(${i})">✕</button>
+    </div>
+  `).join('');
+
+  const spOt = document.getElementById('special-ot');
+  spOt.innerHTML = `<option value="">-- None --</option>` + config.ots.map(o => `<option value="${o.id}" ${config.special.otId===o.id?'selected':''}>${o.name}</option>`).join('');
+
+  const spOta = document.getElementById('special-ota');
+  spOta.innerHTML = `<option value="">-- None --</option>` + config.otas.map(o => `<option value="${o.id}" ${config.special.otaId===o.id?'selected':''}>${o.name}</option>`).join('');
+
+  document.getElementById('special-start').value = config.special.minStart;
+  document.getElementById('special-end').value = config.special.end;
+}
+
+function addOT() {
+  config.ots.push({ id: 'ot_' + Date.now(), name: 'New OT', am: true, pm: true });
+  renderConfig(); generateAll();
+}
+function removeOT(idx) {
+  config.ots.splice(idx, 1);
+  renderConfig(); generateAll();
+}
+function addOTA() {
+  config.otas.push({ id: 'ota_' + Date.now(), name: 'New OTA', am: true, amStart: '09:15', amEnd: '12:30', pm: false, pmStart: '13:30', pmEnd: '16:00' });
+  renderConfig(); generateAll();
+}
+function removeOTA(idx) {
+  config.otas.splice(idx, 1);
+  renderConfig(); generateAll();
+}
+function updateSpecialRule() {
+  config.special.otId = document.getElementById('special-ot').value;
+  config.special.otaId = document.getElementById('special-ota').value;
+  config.special.minStart = fromMins(snap15(toMins(document.getElementById('special-start').value)));
+  config.special.end = fromMins(snap15(toMins(document.getElementById('special-end').value)));
+  renderConfig();
+  generateSession('AM');
+}
+function saveDefaults() {
+  localStorage.setItem('ot_ota_config_v1', JSON.stringify(config));
+  alert('Default settings saved to browser!');
+}
+function resetDefaults() {
+  if (!confirm('Reset roster and rules to factory defaults?')) return;
+  localStorage.removeItem('ot_ota_config_v1');
+  config = JSON.parse(JSON.stringify(FACTORY_DEFAULTS));
+  renderConfig(); generateAll();
+}
+
+// --- CORE ALLOCATION SOLVER ---
+function generateAll() {
+  generateSession('AM');
+  generateSession('PM');
+}
+
+function generateSession(session) {
+  const isAM = session === 'AM';
+  const activeOTs = config.ots.filter(o => isAM ? o.am : o.pm);
+  const activeOTAs = config.otas.filter(o => isAM ? o.am : o.pm);
+
+  schedule[session] = {};
+  activeOTAs.forEach(ota => schedule[session][ota.id] = []);
+
+  if (activeOTs.length === 0 || activeOTAs.length === 0) {
+    refreshAll(); return;
   }
 
-  // --- TIME UTILITIES (Minutes from 00:00, 15-min intervals) ---
-  function timeToMin(str) {
-    const [h, m] = str.split(':').map(Number);
-    return h * 60 + m;
-  }
+  const maxOtSlots = isAM ? 2 : 1;
+  const maxOtaSlots = activeOTs.length;
 
-  function minToTime(mins) {
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
-  }
+  // Build 15-minute atomic blocks for each OTA
+  let otaWindows = activeOTAs.map(ota => {
+    const s = snap15(toMins(isAM ? ota.amStart : ota.pmStart));
+    const e = snap15(toMins(isAM ? ota.amEnd : ota.pmEnd));
+    let blocks = [];
+    for (let t = s; t < e; t += 15) blocks.push(t);
+    return { id: ota.id, start: s, end: e, blocks };
+  });
 
-  function generateTimeOptions(startMin = 8 * 60, endMin = 18 * 60) {
-    const opts = [];
-    for (let t = startMin; t <= endMin; t += 15) {
-      opts.push(minToTime(t));
-    }
-    return opts;
-  }
+  const totalMins = otaWindows.reduce((acc, w) => acc + (w.end - w.start), 0);
+  const targetMinsPerOT = totalMins / activeOTs.length;
 
-  const ALL_TIME_OPTIONS = generateTimeOptions(8 * 60, 18 * 60);
-
-  // --- DEFAULT DATA ---
-  const FACTORY_DEFAULTS = {
-    ots: [
-      { id: 'ot_1', name: 'Henry', am: true, pm: true },
-      { id: 'ot_2', name: 'Asta', am: true, pm: true },
-      { id: 'ot_3', name: 'Shalom', am: true, pm: true },
-      { id: 'ot_4', name: 'Rainbow', am: true, pm: true },
-      { id: 'ot_5', name: 'Julia', am: true, pm: false }
-    ],
-    otas: [
-      { id: 'ota_1', name: 'Sandy', am: true, amStart: '09:15', amEnd: '12:30', pm: true, pmStart: '15:00', pmEnd: '16:00' },
-      { id: 'ota_2', name: 'Martin', am: true, amStart: '09:15', amEnd: '12:30', pm: true, pmStart: '13:30', pmEnd: '16:00' },
-      { id: 'ota_3', name: 'Sunny', am: true, amStart: '09:15', amEnd: '12:30', pm: false, pmStart: '13:30', pmEnd: '16:00' },
-      { id: 'ota_4', name: 'Charlotte', am: true, amStart: '09:15', amEnd: '12:30', pm: false, pmStart: '13:30', pmEnd: '16:00' }
-    ],
-    specialRule: {
-      enabled: true,
-      otId: 'ot_2',    // Asta
-      otaId: 'ota_1',  // Sandy
-      minStart: '11:00',
-      end: '12:30'
-    }
-  };
-
-  const STORAGE_KEY = 'ot_ota_scheduler_defaults_v3';
-
-  let state = {
-    ots: [],
-    otas: [],
-    specialRule: {},
-    schedule: {
-      AM: [],
-      PM: []
-    }
-  };
-
-  function showToast(msg) {
-    const el = document.getElementById('toast');
-    el.textContent = msg;
-    el.classList.add('show');
-    setTimeout(() => el.classList.remove('show'), 2600);
-  }
-
-  function loadInitialState() {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        state.ots = parsed.ots;
-        state.otas = parsed.otas;
-        state.specialRule = parsed.specialRule;
-      } catch (e) {
-        resetToData(FACTORY_DEFAULTS);
+  // Pre-assign Special AM Rule (e.g., Asta + Sandy 11:00-12:30)
+  let fixedAssignments = {}; // key: `${otaId}_${time}` -> otId
+  if (isAM && config.special.otId && config.special.otaId) {
+    const spWin = otaWindows.find(w => w.id === config.special.otaId);
+    const spOtExists = activeOTs.some(o => o.id === config.special.otId);
+    if (spWin && spOtExists) {
+      const reqStart = snap15(toMins(config.special.minStart));
+      const reqEnd = snap15(toMins(config.special.end));
+      // Can extend slightly earlier if needed to balance, up to targetMinsPerOT
+      let actualStart = Math.max(spWin.start, reqStart);
+      const desiredDur = snap15(targetMinsPerOT);
+      if (reqEnd - desiredDur < actualStart && reqEnd - desiredDur >= spWin.start) {
+        actualStart = reqEnd - desiredDur;
       }
-    } else {
-      resetToData(FACTORY_DEFAULTS);
-    }
-  }
-
-  function resetToData(data) {
-    state.ots = JSON.parse(JSON.stringify(data.ots));
-    state.otas = JSON.parse(JSON.stringify(data.otas));
-    state.specialRule = JSON.parse(JSON.stringify(data.specialRule));
-  }
-
-  function saveDefaults() {
-    const payload = {
-      ots: state.ots,
-      otas: state.otas,
-      specialRule: state.specialRule
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    showToast('Saved current roster & settings as new default!');
-  }
-
-  function resetFactoryDefaults() {
-    localStorage.removeItem(STORAGE_KEY);
-    resetToData(FACTORY_DEFAULTS);
-    renderConfig();
-    autoGenerateAll();
-    showToast('Reset to original defaults.');
-  }
-
-  // --- RENDER CONFIGURATION UI ---
-  function renderTimeSelect(selectedValue, onChangeAttr) {
-    return `<select onchange="${onChangeAttr}">
-      ${ALL_TIME_OPTIONS.map(t => `<option value="${t}" ${t === selectedValue ? 'selected' : ''}>${t}</option>`).join('')}
-    </select>`;
-  }
-
-  function renderConfig() {
-    const otList = document.getElementById('ot-list');
-    otList.innerHTML = state.ots.map((ot, idx) => `
-      <div class="staff-row">
-        <span class="color-dot" style="background:${OT_COLORS[idx % OT_COLORS.length]}"></span>
-        <input type="text" value="${ot.name}" onchange="updateOT(${idx}, 'name', this.value)" placeholder="OT Name" />
-        <label class="checkbox-pill">
-          <input type="checkbox" ${ot.am ? 'checked' : ''} onchange="updateOT(${idx}, 'am', this.checked)" /> AM
-        </label>
-        <label class="checkbox-pill">
-          <input type="checkbox" ${ot.pm ? 'checked' : ''} onchange="updateOT(${idx}, 'pm', this.checked)" /> PM
-        </label>
-        <button class="btn-danger-outline" onclick="removeOT(${idx})" title="Remove OT">&times;</button>
-      </div>
-    `).join('');
-
-    const otaList = document.getElementById('ota-list');
-    otaList.innerHTML = state.otas.map((ota, idx) => `
-      <div class="ota-row">
-        <div class="ota-top">
-          <input type="text" value="${ota.name}" onchange="updateOTA(${idx}, 'name', this.value)" placeholder="OTA Name" />
-          <label class="checkbox-pill">
-            <input type="checkbox" ${ota.am ? 'checked' : ''} onchange="updateOTA(${idx}, 'am', this.checked)" /> AM
-          </label>
-          <label class="checkbox-pill">
-            <input type="checkbox" ${ota.pm ? 'checked' : ''} onchange="updateOTA(${idx}, 'pm', this.checked)" /> PM
-          </label>
-          <button class="btn-danger-outline" onclick="removeOTA(${idx})" title="Remove OTA">&times;</button>
-        </div>
-        <div class="ota-times">
-          <div class="time-pair" style="opacity:${ota.am ? 1 : 0.45}">
-            <strong>AM:</strong>
-            ${renderTimeSelect(ota.amStart, `updateOTA(${idx}, 'amStart', this.value)`)}
-            <span>-</span>
-            ${renderTimeSelect(ota.amEnd, `updateOTA(${idx}, 'amEnd', this.value)`)}
-          </div>
-          <div class="time-pair" style="opacity:${ota.pm ? 1 : 0.45}">
-            <strong>PM:</strong>
-            ${renderTimeSelect(ota.pmStart, `updateOTA(${idx}, 'pmStart', this.value)`)}
-            <span>-</span>
-            ${renderTimeSelect(ota.pmEnd, `updateOTA(${idx}, 'pmEnd', this.value)`)}
-          </div>
-        </div>
-      </div>
-    `).join('');
-
-    document.getElementById('rule-enabled').checked = state.specialRule.enabled;
-
-    const ruleOtSel = document.getElementById('rule-ot');
-    ruleOtSel.innerHTML = state.ots.map(ot =>
-      `<option value="${ot.id}" ${ot.id === state.specialRule.otId ? 'selected' : ''}>${ot.name}</option>`
-    ).join('');
-
-    const ruleOtaSel = document.getElementById('rule-ota');
-    ruleOtaSel.innerHTML = state.otas.map(ota =>
-      `<option value="${ota.id}" ${ota.id === state.specialRule.otaId ? 'selected' : ''}>${ota.name}</option>`
-    ).join('');
-
-    const ruleStartSel = document.getElementById('rule-start');
-    ruleStartSel.innerHTML = ALL_TIME_OPTIONS.map(t =>
-      `<option value="${t}" ${t === state.specialRule.minStart ? 'selected' : ''}>${t}</option>`
-    ).join('');
-
-    const ruleEndSel = document.getElementById('rule-end');
-    ruleEndSel.innerHTML = ALL_TIME_OPTIONS.map(t =>
-      `<option value="${t}" ${t === state.specialRule.end ? 'selected' : ''}>${t}</option>`
-    ).join('');
-  }
-
-  function updateOT(idx, field, val) {
-    state.ots[idx][field] = val;
-    if (field === 'name') renderConfig();
-    autoGenerateAll();
-  }
-
-  function addOT() {
-    const id = 'ot_' + Date.now();
-    state.ots.push({ id, name: 'New OT', am: true, pm: false });
-    renderConfig();
-    autoGenerateAll();
-  }
-
-  function removeOT(idx) {
-    if (state.ots.length <= 1) return showToast('At least 1 OT is required.');
-    state.ots.splice(idx, 1);
-    renderConfig();
-    autoGenerateAll();
-  }
-
-  function updateOTA(idx, field, val) {
-    state.otas[idx][field] = val;
-    if (field === 'name' || field === 'am' || field === 'pm') renderConfig();
-    autoGenerateAll();
-  }
-
-  function addOTA() {
-    const id = 'ota_' + Date.now();
-    state.otas.push({
-      id,
-      name: 'New OTA',
-      am: true,
-      amStart: '09:15',
-      amEnd: '12:30',
-      pm: false,
-      pmStart: '13:30',
-      pmEnd: '16:00'
-    });
-    renderConfig();
-    autoGenerateAll();
-  }
-
-  function removeOTA(idx) {
-    if (state.otas.length <= 1) return showToast('At least 1 OTA is required.');
-    state.otas.splice(idx, 1);
-    renderConfig();
-    autoGenerateAll();
-  }
-
-  function updateRuleFromUI() {
-    state.specialRule.enabled = document.getElementById('rule-enabled').checked;
-    state.specialRule.otId = document.getElementById('rule-ot').value;
-    state.specialRule.otaId = document.getElementById('rule-ota').value;
-    state.specialRule.minStart = document.getElementById('rule-start').value;
-    state.specialRule.end = document.getElementById('rule-end').value;
-    generateSession('AM');
-  }
-
-  // --- CORE SCHEDULING ENGINE ---
-  function autoGenerateAll() {
-    generateSession('AM');
-    generateSession('PM');
-  }
-
-  function generateSession(session) {
-    const isAM = session === 'AM';
-    const activeOTs = state.ots.filter(ot => isAM ? ot.am : ot.pm);
-    const activeOTAs = state.otas.filter(ota => isAM ? ota.am : ota.pm);
-
-    if (activeOTs.length === 0 || activeOTAs.length === 0) {
-      state.schedule[session] = [];
-      renderAllSchedules();
-      return;
-    }
-
-    const maxSlotsPerOT = isAM ? 2 : 1;
-    const maxSlotsPerOTA = activeOTs.length;
-
-    const otaWindows = activeOTAs.map(ota => {
-      const start = timeToMin(isAM ? ota.amStart : ota.pmStart);
-      const end = timeToMin(isAM ? ota.amEnd : ota.pmEnd);
-      return {
-        otaId: ota.id,
-        name: ota.name,
-        start,
-        end: Math.max(start + 15, end)
-      };
-    });
-
-    const totalOtaMinutes = otaWindows.reduce((sum, w) => sum + (w.end - w.start), 0);
-    const idealPerOT = totalOtaMinutes / activeOTs.length;
-
-    let bestSlots = null;
-    let bestScore = Infinity;
-
-    for (let attempt = 0; attempt < 600; attempt++) {
-      const candidate = buildCandidateSchedule(
-        session,
-        activeOTs,
-        otaWindows,
-        maxSlotsPerOT,
-        maxSlotsPerOTA,
-        idealPerOT,
-        attempt
-      );
-      if (candidate && candidate.score < bestScore) {
-        bestScore = candidate.score;
-        bestSlots = candidate.slots;
-        if (bestScore === 0) break;
-      }
-    }
-
-    state.schedule[session] = bestSlots || [];
-    renderAllSchedules();
-  }
-
-  function buildCandidateSchedule(session, activeOTs, otaWindows, maxSlotsPerOT, maxSlotsPerOTA, idealPerOT, seed) {
-    const isAM = session === 'AM';
-    const slots = [];
-    const otMinutes = {};
-    const otSlotCount = {};
-    const otBusyIntervals = {}; // Array of [start, end, otaId]
-
-    activeOTs.forEach(ot => {
-      otMinutes[ot.id] = 0;
-      otSlotCount[ot.id] = 0;
-      otBusyIntervals[ot.id] = [];
-    });
-
-    const rule = state.specialRule;
-    const hasSpecialRule = isAM && rule.enabled &&
-      activeOTs.some(o => o.id === rule.otId) &&
-      otaWindows.some(w => w.otaId === rule.otaId);
-
-    const remainingOtaWindows = otaWindows.map(w => ({ ...w, endSlot: null }));
-
-    if (hasSpecialRule) {
-      const targetWin = remainingOtaWindows.find(w => w.otaId === rule.otaId);
-      const ruleMinStart = timeToMin(rule.minStart);
-      const ruleEnd = Math.min(targetWin.end, timeToMin(rule.end));
-
-      const extraSteps = seed % 3;
-      const chosenStart = Math.max(targetWin.start + 15, ruleMinStart - extraSteps * 15);
-
-      if (chosenStart < ruleEnd) {
-        targetWin.endSlot = {
-          id: `slot_${session}_${targetWin.otaId}_rule`,
-          otaId: targetWin.otaId,
-          otId: rule.otId,
-          start: chosenStart,
-          end: ruleEnd,
-          lockedRule: true
-        };
-        targetWin.end = chosenStart;
-
-        otMinutes[rule.otId] += (ruleEnd - chosenStart);
-        otSlotCount[rule.otId] += 1;
-        otBusyIntervals[rule.otId].push([chosenStart, ruleEnd, targetWin.otaId]);
-      }
-    }
-
-    const orderedWindows = [...remainingOtaWindows];
-    if (seed > 0) {
-      orderedWindows.sort(() => Math.random() - 0.5);
-    }
-
-    for (const win of orderedWindows) {
-      const totalDur = win.end - win.start;
-      if (totalDur <= 0) {
-        if (win.endSlot) slots.push(win.endSlot);
-        continue;
-      }
-
-      const maxPossibleBlocks = Math.min(
-        maxSlotsPerOTA - (win.endSlot ? 1 : 0),
-        Math.floor(totalDur / 30) || 1
-      );
-
-      let numBlocks = 1;
-      if (maxPossibleBlocks >= 2) {
-        if (isAM && totalDur >= 105) {
-          numBlocks = (seed % 4 === 0 && maxPossibleBlocks >= 3 && totalDur >= 180) ? 3 : 2;
-        } else if (!isAM && totalDur >= 120 && activeOTs.length >= 2) {
-          numBlocks = 2;
+      for (let t = actualStart; t < reqEnd; t += 15) {
+        if (t >= spWin.start && t < spWin.end) {
+          fixedAssignments[`${spWin.id}_${t}`] = config.special.otId;
         }
       }
-      numBlocks = Math.max(1, Math.min(numBlocks, maxPossibleBlocks));
+    }
+  }
 
-      const splitPoints = [win.start];
-      if (numBlocks > 1) {
-        const baseChunk = Math.floor((totalDur / numBlocks) / 15) * 15;
-        let cursor = win.start;
-        for (let b = 1; b < numBlocks; b++) {
-          const jitter = (seed === 0) ? 0 : (Math.floor(Math.random() * 3) - 1) * 15;
-          let nextPt = cursor + baseChunk + jitter;
-          nextPt = Math.max(cursor + 30, Math.min(win.end - (numBlocks - b) * 30, nextPt));
-          splitPoints.push(nextPt);
-          cursor = nextPt;
-        }
-      }
-      splitPoints.push(win.end);
+  // Randomized Greedy + Local Search Optimizer (runs 80 iterations to satisfy all hard & soft constraints)
+  let bestAssign = null;
+  let bestScore = Infinity;
 
-      const otaSlots = [];
+  const allTimeTicks = [...new Set(otaWindows.flatMap(w => w.blocks))].sort((a,b) => a - b);
 
-      for (let i = 0; i < splitPoints.length - 1; i++) {
-        const sStart = splitPoints[i];
-        const sEnd = splitPoints[i + 1];
-        const dur = sEnd - sStart;
+  for (let attempt = 0; attempt < 80; attempt++) {
+    let assign = { ...fixedAssignments }; // `${otaId}_${t}` -> otId
+    let otMins = {};
+    activeOTs.forEach(o => otMins[o.id] = 0);
+    Object.values(assign).forEach(otId => otMins[otId] += 15);
 
-        const candidates = activeOTs.filter(ot => {
-          if (otSlotCount[ot.id] >= maxSlotsPerOT) return false;
-          if (otaSlots.length > 0 && otaSlots[otaSlots.length - 1].otId === ot.id) return false;
-          if (i === splitPoints.length - 2 && win.endSlot && win.endSlot.otId === ot.id) return false;
+    // Track current active OT per OTA to encourage contiguous blocks
+    let lastOtForOta = {};
 
-          // Check overlap AND disallow consecutive (back-to-back) slots with a different OTA
-          const invalidInterval = otBusyIntervals[ot.id].some(([bStart, bEnd, bOtaId]) => {
-            const overlaps = Math.max(sStart, bStart) < Math.min(sEnd, bEnd);
-            if (overlaps) return true;
-            // Disallow consecutive slots (bEnd === sStart or sEnd === bStart) if different OTA
-            const isConsecutive = (bEnd === sStart || sEnd === bStart);
-            if (isConsecutive && bOtaId !== win.otaId) return true;
-            return false;
-          });
+    for (let t of allTimeTicks) {
+      let availableOTAs = otaWindows.filter(w => t >= w.start && t < w.end && !assign[`${w.id}_${t}`]);
+      // Shuffle available OTAs for variety across attempts
+      availableOTAs.sort(() => Math.random() - 0.5);
 
-          return !invalidInterval;
-        });
+      let busyOTsAtT = new Set();
+      otaWindows.forEach(w => {
+        if (assign[`${w.id}_${t}`]) busyOTsAtT.add(assign[`${w.id}_${t}`]);
+      });
 
-        if (candidates.length === 0) {
-          return null;
-        }
+      for (let w of availableOTAs) {
+        // Candidate OTs not busy at time t
+        let candidates = activeOTs.filter(o => !busyOTsAtT.has(o.id));
+        if (candidates.length === 0) continue;
 
-        // Prioritize unallocated active OTs first so every active OT gets at least 1 slot,
-        // then balance by lowest total minutes
+        // Score each candidate OT for this 15-min slot
         candidates.sort((a, b) => {
-          const aZero = otSlotCount[a.id] === 0 ? 0 : 1;
-          const bZero = otSlotCount[b.id] === 0 ? 0 : 1;
-          if (aZero !== bZero) return aZero - bZero;
-          const diff = otMinutes[a.id] - otMinutes[b.id];
-          return diff !== 0 ? diff : (Math.random() - 0.5);
+          let scoreA = otMins[a.id];
+          let scoreB = otMins[b.id];
+
+          // Strong preference to continue the same OTA if just started (avoid fragmentation)
+          if (lastOtForOta[w.id] === a.id && otMins[a.id] < targetMinsPerOT + 15) scoreA -= 45;
+          if (lastOtForOta[w.id] === b.id && otMins[b.id] < targetMinsPerOT + 15) scoreB -= 45;
+
+          // Penalize consecutive different OTA at time t
+          const prevDifferentA = otaWindows.some(ow => ow.id !== w.id && assign[`${ow.id}_${t-15}`] === a.id);
+          const prevDifferentB = otaWindows.some(ow => ow.id !== w.id && assign[`${ow.id}_${t-15}`] === b.id);
+          if (prevDifferentA) scoreA += 200;
+          if (prevDifferentB) scoreB += 200;
+
+          return scoreA - scoreB + (Math.random() * 10 - 5);
         });
 
-        const chosenOT = candidates[0];
-        const slotObj = {
-          id: `slot_${session}_${win.otaId}_${i}`,
-          otaId: win.otaId,
-          otId: chosenOT.id,
-          start: sStart,
-          end: sEnd,
-          lockedRule: false
-        };
-
-        otaSlots.push(slotObj);
-        otMinutes[chosenOT.id] += dur;
-        otSlotCount[chosenOT.id] += 1;
-        otBusyIntervals[chosenOT.id].push([sStart, sEnd, win.otaId]);
-      }
-
-      slots.push(...otaSlots);
-      if (win.endSlot) slots.push(win.endSlot);
-    }
-
-    const minsArray = activeOTs.map(ot => otMinutes[ot.id]);
-    const minM = Math.min(...minsArray);
-    const maxM = Math.max(...minsArray);
-    const spread = maxM - minM;
-    const unallocatedOTs = activeOTs.filter(ot => otSlotCount[ot.id] === 0).length;
-
-    let score = 0;
-    if (unallocatedOTs > 0) score += unallocatedOTs * 10000;
-    if (spread > 30) score += (spread - 30) * 100;
-    score += spread;
-
-    return { slots, score };
-  }
-
-  // --- INTERACTIVE SLIDER ADJUSTMENT ---
-  function onSliderChange(session, slotId, bound, newVal) {
-    const val = parseInt(newVal, 10);
-    const list = state.schedule[session];
-    const idx = list.findIndex(s => s.id === slotId);
-    if (idx === -1) return;
-
-    const slot = list[idx];
-    const ota = state.otas.find(o => o.id === slot.otaId);
-    const otaMin = timeToMin(session === 'AM' ? ota.amStart : ota.pmStart);
-    const otaMax = timeToMin(session === 'AM' ? ota.amEnd : ota.pmEnd);
-
-    const otaSlots = list.filter(s => s.otaId === slot.otaId).sort((a, b) => a.start - b.start);
-    const pos = otaSlots.findIndex(s => s.id === slotId);
-
-    if (bound === 'start') {
-      const minAllowed = pos > 0 ? otaSlots[pos - 1].start + 15 : otaMin;
-      const maxAllowed = slot.end - 15;
-      const clamped = Math.max(minAllowed, Math.min(maxAllowed, val));
-      slot.start = clamped;
-      if (pos > 0) {
-        otaSlots[pos - 1].end = clamped;
-      }
-    } else {
-      const minAllowed = slot.start + 15;
-      const maxAllowed = pos < otaSlots.length - 1 ? otaSlots[pos + 1].end - 15 : otaMax;
-      const clamped = Math.max(minAllowed, Math.min(maxAllowed, val));
-      slot.end = clamped;
-      if (pos < otaSlots.length - 1) {
-        otaSlots[pos + 1].start = clamped;
+        let chosen = candidates[0];
+        assign[`${w.id}_${t}`] = chosen.id;
+        busyOTsAtT.add(chosen.id);
+        otMins[chosen.id] += 15;
+        lastOtForOta[w.id] = chosen.id;
       }
     }
 
-    renderAllSchedules();
-  }
-
-  function onSlotOTChange(session, slotId, newOtId) {
-    const slot = state.schedule[session].find(s => s.id === slotId);
-    if (slot) {
-      slot.otId = newOtId;
-      renderAllSchedules();
+    // Evaluate full schedule score
+    let built = buildIntervalsFromGrid(otaWindows, assign);
+    let penalty = evaluateSchedule(session, built, activeOTs, activeOTAs, maxOtSlots, maxOtaSlots);
+    if (penalty < bestScore) {
+      bestScore = penalty;
+      bestAssign = built;
+      if (bestScore === 0) break;
     }
   }
 
-  function addSlotToOTA(session, otaId) {
-    const list = state.schedule[session];
-    const otaSlots = list.filter(s => s.otaId === otaId).sort((a, b) => a.start - b.start);
-    if (otaSlots.length === 0) return;
+  schedule[session] = bestAssign;
+  refreshAll();
+}
 
-    let longest = otaSlots[0];
-    otaSlots.forEach(s => {
-      if ((s.end - s.start) > (longest.end - longest.start)) longest = s;
-    });
-
-    const dur = longest.end - longest.start;
-    if (dur < 30) return showToast('Slot too short to split further (min 30m needed).');
-
-    const mid = longest.start + Math.floor((dur / 2) / 15) * 15;
-    const oldEnd = longest.end;
-    longest.end = mid;
-
-    const activeOTs = state.ots.filter(ot => session === 'AM' ? ot.am : ot.pm);
-    const otherOT = activeOTs.find(o => o.id !== longest.otId) || activeOTs[0];
-
-    list.push({
-      id: `slot_${session}_${otaId}_${Date.now()}`,
-      otaId,
-      otId: otherOT.id,
-      start: mid,
-      end: oldEnd,
-      lockedRule: false
-    });
-
-    renderAllSchedules();
-  }
-
-  function removeSlot(session, slotId) {
-    const list = state.schedule[session];
-    const idx = list.findIndex(s => s.id === slotId);
-    if (idx === -1) return;
-
-    const target = list[idx];
-    const otaSlots = list.filter(s => s.otaId === target.otaId).sort((a, b) => a.start - b.start);
-    if (otaSlots.length <= 1) return showToast('Each active OTA must keep at least 1 slot so they are not free.');
-
-    const pos = otaSlots.findIndex(s => s.id === slotId);
-    if (pos > 0) {
-      otaSlots[pos - 1].end = target.end;
-    } else {
-      otaSlots[pos + 1].start = target.start;
+function buildIntervalsFromGrid(otaWindows, assign) {
+  let res = {};
+  otaWindows.forEach(w => {
+    let slots = [];
+    let cur = null;
+    for (let t of w.blocks) {
+      let otId = assign[`${w.id}_${t}`];
+      if (!otId) continue;
+      if (cur && cur.otId === otId && cur.end === t) {
+        cur.end = t + 15;
+      } else {
+        if (cur) slots.push(cur);
+        cur = { otId, start: t, end: t + 15 };
+      }
     }
+    if (cur) slots.push(cur);
+    res[w.id] = slots;
+  });
+  return res;
+}
 
-    list.splice(idx, 1);
-    renderAllSchedules();
-  }
+function evaluateSchedule(session, built, activeOTs, activeOTAs, maxOtSlots, maxOtaSlots) {
+  let penalty = 0;
+  let otCounts = {};
+  let otMins = {};
+  let otIntervals = {};
+  activeOTs.forEach(o => { otCounts[o.id] = 0; otMins[o.id] = 0; otIntervals[o.id] = []; });
 
-  // --- VALIDATION & RENDERING ---
-  function validateSession(session) {
-    const isAM = session === 'AM';
-    const activeOTs = state.ots.filter(ot => isAM ? ot.am : ot.pm);
-    const activeOTAs = state.otas.filter(ota => isAM ? ota.am : ota.pm);
-    const slots = state.schedule[session];
-    const warnings = [];
-
-    const maxSlotsPerOT = isAM ? 2 : 1;
-    const maxSlotsPerOTA = activeOTs.length;
-
-    const otTotals = {};
-    activeOTs.forEach(ot => {
-      const mySlots = slots.filter(s => s.otId === ot.id).sort((a, b) => a.start - b.start);
-      const totalMins = mySlots.reduce((acc, s) => acc + (s.end - s.start), 0);
-      otTotals[ot.id] = { name: ot.name, mins: totalMins, count: mySlots.length };
-
-      if (mySlots.length === 0) {
-        warnings.push(`${ot.name} is active in ${session} but has 0 OTA slots assigned.`);
-      }
-      if (mySlots.length > maxSlotsPerOT) {
-        warnings.push(`${ot.name} has ${mySlots.length} slots in ${session} (maximum allowed is ${maxSlotsPerOT}).`);
-      }
-
-      for (let i = 0; i < mySlots.length; i++) {
-        for (let j = i + 1; j < mySlots.length; j++) {
-          const s1 = mySlots[i];
-          const s2 = mySlots[j];
-          if (Math.max(s1.start, s2.start) < Math.min(s1.end, s2.end)) {
-            warnings.push(`${ot.name} has 2 OTAs assigned at the same time (${minToTime(s1.start)}-${minToTime(s1.end)} & ${minToTime(s2.start)}-${minToTime(s2.end)}).`);
-          } else if (s1.end === s2.start && s1.otaId !== s2.otaId) {
-            const ota1 = state.otas.find(o => o.id === s1.otaId)?.name || 'OTA 1';
-            const ota2 = state.otas.find(o => o.id === s2.otaId)?.name || 'OTA 2';
-            warnings.push(`${ot.name} has 2 different OTAs in consecutive time slots (${ota1} ${minToTime(s1.start)}-${minToTime(s1.end)} followed immediately by ${ota2} ${minToTime(s2.start)}-${minToTime(s2.end)}).`);
-          }
-        }
+  activeOTAs.forEach(ota => {
+    let slots = built[ota.id] || [];
+    if (slots.length > maxOtaSlots) penalty += (slots.length - maxOtaSlots) * 500;
+    slots.forEach(s => {
+      if (otCounts[s.otId] !== undefined) {
+        otCounts[s.otId]++;
+        otMins[s.otId] += (s.end - s.start);
+        otIntervals[s.otId].push({ ...s, otaId: ota.id });
       }
     });
+  });
 
-    const totalsArr = Object.values(otTotals).map(x => x.mins);
-    if (totalsArr.length > 1) {
-      const diff = Math.max(...totalsArr) - Math.min(...totalsArr);
-      if (diff > 30) {
-        warnings.push(`Time difference between OTs in ${session} is ${diff} mins (exceeds 30-minute limit).`);
+  // Check OT constraints
+  let minsArr = [];
+  activeOTs.forEach(o => {
+    if (otCounts[o.id] === 0) penalty += 2000; // Must be allocated
+    if (otCounts[o.id] > maxOtSlots) penalty += (otCounts[o.id] - maxOtSlots) * 800;
+    minsArr.push(otMins[o.id]);
+
+    // Check consecutive different OTA or overlap
+    let list = otIntervals[o.id].sort((a, b) => a.start - b.start);
+    for (let i = 0; i < list.length - 1; i++) {
+      if (list[i].end > list[i+1].start) penalty += 3000; // Overlap
+      if (list[i].end === list[i+1].start && list[i].otaId !== list[i+1].otaId) {
+        penalty += 1500; // Consecutive different OTA
       }
     }
+  });
 
-    activeOTAs.forEach(ota => {
-      const winStart = timeToMin(isAM ? ota.amStart : ota.pmStart);
-      const winEnd = timeToMin(isAM ? ota.amEnd : ota.pmEnd);
-      const mySlots = slots.filter(s => s.otaId === ota.id).sort((a, b) => a.start - b.start);
+  // Equalization <= 30 mins
+  const diff = Math.max(...minsArr) - Math.min(...minsArr);
+  if (diff > 30) penalty += (diff - 30) * 40;
+  penalty += diff; // Prefer tighter balance
 
-      if (mySlots.length > maxSlotsPerOTA) {
-        warnings.push(`${ota.name} has ${mySlots.length} slots (max is ${maxSlotsPerOTA}, the number of active OTs).`);
-      }
+  return penalty;
+}
 
-      if (mySlots.length === 0 || mySlots[0].start > winStart || mySlots[mySlots.length - 1].end < winEnd) {
-        warnings.push(`${ota.name} has unassigned free time during their ${session} shift.`);
-      }
-      for (let i = 0; i < mySlots.length - 1; i++) {
-        if (mySlots[i].end !== mySlots[i + 1].start) {
-          warnings.push(`${ota.name} has a free gap between ${minToTime(mySlots[i].end)} and ${minToTime(mySlots[i + 1].start)}.`);
-        }
-      }
-    });
+// --- MANUAL SLIDER & SLOT EDITING (Maintains zero assistant idle time) ---
+function updateSlotBoundary(session, otaId, slotIdx, edge, newMins) {
+  newMins = snap15(newMins);
+  const isAM = session === 'AM';
+  const ota = config.otas.find(o => o.id === otaId);
+  const winStart = snap15(toMins(isAM ? ota.amStart : ota.pmStart));
+  const winEnd = snap15(toMins(isAM ? ota.amEnd : ota.pmEnd));
+  let slots = schedule[session][otaId];
+  let slot = slots[slotIdx];
 
-    if (isAM && state.specialRule.enabled) {
-      const r = state.specialRule;
-      const ota = state.otas.find(o => o.id === r.otaId);
-      const ot = state.ots.find(o => o.id === r.otId);
-      if (ota && ot && ota.am && ot.am) {
-        const otaSlots = slots.filter(s => s.otaId === r.otaId).sort((a, b) => a.start - b.start);
-        const lastSlot = otaSlots[otaSlots.length - 1];
-        const reqStart = timeToMin(r.minStart);
-        const reqEnd = timeToMin(r.end);
+  if (edge === 'start') {
+    if (slotIdx === 0) return; // First slot anchored to OTA start so assistant is never free
+    let prev = slots[slotIdx - 1];
+    // Constrain so neither prev nor current becomes < 15 mins
+    newMins = Math.max(prev.start + 15, Math.min(slot.end - 15, newMins));
+    prev.end = newMins;
+    slot.start = newMins;
+  } else if (edge === 'end') {
+    if (slotIdx === slots.length - 1) return; // Last slot anchored to OTA end so assistant is never free
+    let next = slots[slotIdx + 1];
+    newMins = Math.max(slot.start + 15, Math.min(next.end - 15, newMins));
+    slot.end = newMins;
+    next.start = newMins;
+  }
+  refreshAll();
+}
 
-        if (!lastSlot || lastSlot.otId !== r.otId || lastSlot.end !== reqEnd || lastSlot.start > reqStart) {
-          warnings.push(`AM Ending Rule: ${ota.name} must end AM (${r.end}) with ${ot.name} starting at or before ${r.minStart}.`);
-        }
-      }
-    }
+function changeSlotOT(session, otaId, slotIdx, newOtId) {
+  schedule[session][otaId][slotIdx].otId = newOtId;
+  refreshAll();
+}
 
-    return { warnings, otTotals };
+function splitSlot(session, otaId, slotIdx) {
+  let slots = schedule[session][otaId];
+  let slot = slots[slotIdx];
+  if (slot.end - slot.start < 30) {
+    alert('Slot must be at least 30 minutes to split.');
+    return;
+  }
+  let mid = snap15(slot.start + (slot.end - slot.start) / 2);
+  if (mid === slot.start) mid += 15;
+  if (mid === slot.end) mid -= 15;
+
+  const isAM = session === 'AM';
+  const activeOTs = config.ots.filter(o => isAM ? o.am : o.pm);
+  const altOT = activeOTs.find(o => o.id !== slot.otId) || activeOTs[0];
+
+  let newSlot = { otId: altOT.id, start: mid, end: slot.end };
+  slot.end = mid;
+  slots.splice(slotIdx + 1, 0, newSlot);
+  refreshAll();
+}
+
+function removeSlot(session, otaId, slotIdx) {
+  let slots = schedule[session][otaId];
+  if (slots.length <= 1) return;
+  if (slotIdx === 0) {
+    slots[1].start = slots[0].start;
+    slots.splice(0, 1);
+  } else {
+    slots[slotIdx - 1].end = slots[slotIdx].end;
+    slots.splice(slotIdx, 1);
+  }
+  refreshAll();
+}
+
+// --- RENDERING ---
+function refreshAll() {
+  renderSession('AM');
+  renderSession('PM');
+  renderExport();
+}
+
+function getOtColor(otId) {
+  const idx = config.ots.findIndex(o => o.id === otId);
+  return idx >= 0 ? OT_COLORS[idx % OT_COLORS.length] : '#64748b';
+}
+function getOtName(otId) {
+  const ot = config.ots.find(o => o.id === otId);
+  return ot ? ot.name : 'Unknown';
+}
+
+function renderSession(session) {
+  const isAM = session === 'AM';
+  const activeOTs = config.ots.filter(o => isAM ? o.am : o.pm);
+  const activeOTAs = config.otas.filter(o => isAM ? o.am : o.pm);
+
+  // Determine overall axis range
+  let minT = Infinity, maxT = -Infinity;
+  activeOTAs.forEach(ota => {
+    minT = Math.min(minT, toMins(isAM ? ota.amStart : ota.pmStart));
+    maxT = Math.max(maxT, toMins(isAM ? ota.amEnd : ota.pmEnd));
+  });
+  if (minT === Infinity) { minT = isAM ? 555 : 810; maxT = isAM ? 750 : 960; }
+  const span = Math.max(15, maxT - minT);
+
+  // 1. Colourful Timeline
+  let ticksHtml = '';
+  for (let t = minT; t <= maxT; t += 30) {
+    ticksHtml += `<span>${fromMins(t)}</span>`;
   }
 
-  function renderTimeline(session, activeOTs, activeOTAs, slots) {
-    const container = document.getElementById(`${session.toLowerCase()}-timeline`);
-    if (activeOTAs.length === 0 || activeOTs.length === 0) {
-      container.innerHTML = '';
-      return;
-    }
-
-    const isAM = session === 'AM';
-    let minTime = Infinity;
-    let maxTime = -Infinity;
-    activeOTAs.forEach(ota => {
-      const s = timeToMin(isAM ? ota.amStart : ota.pmStart);
-      const e = timeToMin(isAM ? ota.amEnd : ota.pmEnd);
-      if (s < minTime) minTime = s;
-      if (e > maxTime) maxTime = e;
-    });
-
-    const totalSpan = Math.max(15, maxTime - minTime);
-
-    const step = totalSpan > 180 ? 30 : 15;
-    const ticks = [];
-    for (let t = minTime; t <= maxTime; t += step) {
-      const pct = ((t - minTime) / totalSpan) * 100;
-      ticks.push({ time: minToTime(t), pct });
-    }
-    if (ticks[ticks.length - 1].time !== minToTime(maxTime)) {
-      ticks.push({ time: minToTime(maxTime), pct: 100 });
-    }
-
-    const gridlines = [];
-    for (let t = minTime + 15; t < maxTime; t += 15) {
-      const pct = ((t - minTime) / totalSpan) * 100;
-      gridlines.push(`<div class="timeline-gridline" style="left:${pct}%"></div>`);
-    }
-
-    const legendHTML = activeOTs.map(ot => `
-      <span class="legend-item">
-        <span class="color-dot" style="background:${getOTColor(ot.id)}"></span>
-        ${ot.name}
-      </span>
-    `).join('');
-
-    const rowsHTML = activeOTAs.map(ota => {
-      const otaSlots = slots.filter(s => s.otaId === ota.id).sort((a, b) => a.start - b.start);
-      const blocksHTML = otaSlots.map(slot => {
-        const ot = state.ots.find(o => o.id === slot.otId);
-        const otName = ot ? ot.name : 'OT';
-        const color = getOTColor(slot.otId);
-        const leftPct = ((slot.start - minTime) / totalSpan) * 100;
-        const widthPct = ((slot.end - slot.start) / totalSpan) * 100;
-
-        return `
-          <div class="timeline-block"
-               style="left:${leftPct}%; width:${widthPct}%; background:${color};"
-               title="${ota.name} &rarr; ${otName} (${minToTime(slot.start)}-${minToTime(slot.end)})">
-            <span>${otName}</span>
-            <span class="sub-time">${minToTime(slot.start)}-${minToTime(slot.end)}</span>
-          </div>
-        `;
-      }).join('');
-
-      return `
-        <div class="timeline-row">
-          <div class="timeline-ota-name" title="${ota.name}">${ota.name}</div>
-          <div class="timeline-track">
-            ${gridlines.join('')}
-            ${blocksHTML}
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    container.innerHTML = `
-      <div class="timeline-wrapper">
-        <div class="timeline-header-row">
-          <span class="timeline-title">${session} Visual OTA Timeline (${minToTime(minTime)} &ndash; ${minToTime(maxTime)})</span>
-          <div class="timeline-legend">${legendHTML}</div>
-        </div>
-        <div class="timeline-axis">
-          <div>Assistant</div>
-          <div class="timeline-ticks">
-            ${ticks.map(tk => `<span class="timeline-tick-label" style="left:${tk.pct}%">${tk.time}</span>`).join('')}
-          </div>
-        </div>
-        ${rowsHTML}
-      </div>
-    `;
-  }
-
-  function renderSessionUI(session) {
-    const isAM = session === 'AM';
-    const activeOTs = state.ots.filter(ot => isAM ? ot.am : ot.pm);
-    const activeOTAs = state.otas.filter(ota => isAM ? ota.am : ota.pm);
-    const slots = state.schedule[session];
-
-    const { warnings, otTotals } = validateSession(session);
-
-    const valEl = document.getElementById(`${session.toLowerCase()}-validation`);
-    if (activeOTs.length === 0 || activeOTAs.length === 0) {
-      valEl.innerHTML = `<div class="status-banner status-warn">No active OTs or OTAs selected for ${session}.</div>`;
-    } else if (warnings.length === 0) {
-      const vals = Object.values(otTotals).map(v => v.mins);
-      const spread = vals.length ? Math.max(...vals) - Math.min(...vals) : 0;
-      valEl.innerHTML = `<div class="status-banner status-ok">&#10004; All ${session} constraints satisfied! Max OT time difference: <strong>${spread} mins</strong> (&le; 30 mins). Every active OT allocated, non-consecutive slots, zero assistant idle time.</div>`;
-    } else {
-      valEl.innerHTML = `<div class="status-banner status-err">
-        <strong>Attention Needed (${session}):</strong>
-        ${warnings.map(w => `<div>&bull; ${w}</div>`).join('')}
+  let rowsHtml = activeOTAs.map(ota => {
+    const slots = schedule[session][ota.id] || [];
+    const blocksHtml = slots.map(s => {
+      const left = ((s.start - minT) / span) * 100;
+      const width = ((s.end - s.start) / span) * 100;
+      return `<div class="timeline-block" style="left:${left}%; width:${width}%; background:${getOtColor(s.otId)};" title="${getOtName(s.otId)} (${fromMins(s.start)}-${fromMins(s.end)})">
+        ${getOtName(s.otId)} (${fromMins(s.start)}-${fromMins(s.end)})
       </div>`;
-    }
+    }).join('');
+    return `
+      <div class="timeline-row">
+        <div class="timeline-label">${ota.name}</div>
+        <div class="timeline-track">${blocksHtml}</div>
+      </div>`;
+  }).join('');
 
-    renderTimeline(session, activeOTs, activeOTAs, slots);
+  document.getElementById(`${session.toLowerCase()}-timeline`).innerHTML = `
+    <div class="timeline-container">
+      <div class="timeline-axis">${ticksHtml}</div>
+      ${rowsHtml || '<div style="color:var(--muted);">No active OTAs in this session.</div>'}
+    </div>`;
 
-    const gridEl = document.getElementById(`${session.toLowerCase()}-schedule-grid`);
-    gridEl.innerHTML = activeOTAs.map(ota => {
-      const shiftStart = timeToMin(isAM ? ota.amStart : ota.pmStart);
-      const shiftEnd = timeToMin(isAM ? ota.amEnd : ota.pmEnd);
-      const otaSlots = slots.filter(s => s.otaId === ota.id).sort((a, b) => a.start - b.start);
+  // 2. Interactive Sliders & Editor
+  let editorHtml = activeOTAs.map(ota => {
+    const slots = schedule[session][ota.id] || [];
+    const otaStart = toMins(isAM ? ota.amStart : ota.pmStart);
+    const otaEnd = toMins(isAM ? ota.amEnd : ota.pmEnd);
+    const maxOtaSlots = activeOTs.length;
 
+    let slotsHtml = slots.map((s, idx) => {
+      const otOptions = activeOTs.map(o => `<option value="${o.id}" ${o.id===s.otId?'selected':''}>${o.name}</option>`).join('');
       return `
-        <div class="ota-card">
-          <div class="ota-card-header">
-            <span class="ota-card-title">${ota.name}</span>
-            <div style="display:flex;align-items:center;gap:0.4rem;">
-              <span class="ota-shift-badge">${minToTime(shiftStart)} - ${minToTime(shiftEnd)}</span>
-              ${otaSlots.length < activeOTs.length ? `<button class="btn-outline btn-sm" onclick="addSlotToOTA('${session}', '${ota.id}')" title="Split into another slot">+ Split</button>` : ''}
+        <div class="slot-item" style="border-left: 4px solid ${getOtColor(s.otId)};">
+          <div class="slot-top">
+            <div>
+              <select onchange="changeSlotOT('${session}','${ota.id}',${idx},this.value)">${otOptions}</select>
+              <strong style="margin-left:6px;">${fromMins(s.start)} - ${fromMins(s.end)}</strong>
+              <span style="color:var(--muted); font-size:0.75rem;">(${s.end - s.start}m)</span>
+            </div>
+            <div>
+              ${slots.length < maxOtaSlots && (s.end - s.start) >= 30 ? `<button class="sm secondary" onclick="splitSlot('${session}','${ota.id}',${idx})">+ Split</button>` : ''}
+              ${slots.length > 1 ? `<button class="danger" onclick="removeSlot('${session}','${ota.id}',${idx})">Merge</button>` : ''}
             </div>
           </div>
-          ${otaSlots.map((slot) => {
-            const slotColor = getOTColor(slot.otId);
-
-            return `
-              <div class="slot-item" style="border-left-color:${slotColor}">
-                <div class="slot-top">
-                  <select style="max-width:130px;font-weight:600;" onchange="onSlotOTChange('${session}', '${slot.id}', this.value)">
-                    ${activeOTs.map(ot => `<option value="${ot.id}" ${ot.id === slot.otId ? 'selected' : ''}>${ot.name}</option>`).join('')}
-                  </select>
-                  <span class="slot-time-display">${minToTime(slot.start)} - ${minToTime(slot.end)}</span>
-                  ${otaSlots.length > 1 ? `<button class="btn-danger-outline" onclick="removeSlot('${session}', '${slot.id}')" title="Merge/Remove Slot">&times;</button>` : ''}
-                </div>
-                <div class="slider-controls">
-                  <div class="slider-row">
-                    <span>Start</span>
-                    <input type="range" min="${shiftStart}" max="${shiftEnd - 15}" step="15" value="${slot.start}"
-                      oninput="onSliderChange('${session}', '${slot.id}', 'start', this.value)" />
-                    <span>${minToTime(slot.start)}</span>
-                  </div>
-                  <div class="slider-row">
-                    <span>End</span>
-                    <input type="range" min="${shiftStart + 15}" max="${shiftEnd}" step="15" value="${slot.end}"
-                      oninput="onSliderChange('${session}', '${slot.id}', 'end', this.value)" />
-                    <span>${minToTime(slot.end)}</span>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
+          ${slots.length > 1 ? `
+          <div class="slider-group">
+            ${idx > 0 ? `
+              <span>Start:</span>
+              <input type="range" min="${otaStart}" max="${otaEnd}" step="15" value="${s.start}" oninput="updateSlotBoundary('${session}','${ota.id}',${idx},'start',Number(this.value))">
+            ` : ''}
+            ${idx < slots.length - 1 ? `
+              <span>End:</span>
+              <input type="range" min="${otaStart}" max="${otaEnd}" step="15" value="${s.end}" oninput="updateSlotBoundary('${session}','${ota.id}',${idx},'end',Number(this.value))">
+            ` : ''}
+          </div>` : ''}
+        </div>`;
     }).join('');
 
-    const sumEl = document.getElementById(`${session.toLowerCase()}-ot-summary`);
-    sumEl.innerHTML = activeOTs.map(ot => {
-      const info = otTotals[ot.id] || { mins: 0, count: 0 };
-      const otColor = getOTColor(ot.id);
-      return `
-        <div class="ot-stat-box" style="border-left-color:${otColor}">
-          <div class="ot-stat-name" style="color:${otColor}">${ot.name}</div>
-          <div class="ot-stat-detail">${info.mins} mins &bull; ${info.count} slot${info.count === 1 ? '' : 's'}</div>
+    return `
+      <div class="ota-card">
+        <div class="ota-card-header">
+          <span>${ota.name} <span class="badge">${isAM ? ota.amStart+'-'+ota.amEnd : ota.pmStart+'-'+ota.pmEnd}</span></span>
+          <span style="font-size:0.75rem; color:var(--muted);">Slots: ${slots.length}/${maxOtaSlots}</span>
         </div>
-      `;
-    }).join('');
+        ${slotsHtml}
+      </div>`;
+  }).join('');
+  document.getElementById(`${session.toLowerCase()}-editor`).innerHTML = editorHtml;
+
+  // 3. Validation & Summary
+  validateAndSummarize(session, activeOTs, activeOTAs);
+}
+
+function validateAndSummarize(session, activeOTs, activeOTAs) {
+  const isAM = session === 'AM';
+  const maxOtSlots = isAM ? 2 : 1;
+  let otStats = {};
+  activeOTs.forEach(o => otStats[o.id] = { name: o.name, mins: 0, intervals: [] });
+
+  let alerts = [];
+
+  activeOTAs.forEach(ota => {
+    const slots = schedule[session][ota.id] || [];
+    const expectedStart = toMins(isAM ? ota.amStart : ota.pmStart);
+    const expectedEnd = toMins(isAM ? ota.amEnd : ota.pmEnd);
+
+    if (slots.length === 0 && expectedEnd > expectedStart) {
+      alerts.push(`${ota.name} is completely free!`);
+    } else if (slots.length > 0) {
+      if (slots[0].start > expectedStart || slots[slots.length - 1].end < expectedEnd) {
+        alerts.push(`${ota.name} has idle/free gap.`);
+      }
+      for (let i = 0; i < slots.length - 1; i++) {
+        if (slots[i].end !== slots[i+1].start) alerts.push(`${ota.name} has a gap between slots.`);
+      }
+    }
+
+    slots.forEach(s => {
+      if (otStats[s.otId]) {
+        otStats[s.otId].mins += (s.end - s.start);
+        otStats[s.otId].intervals.push({ ...s, otaId: ota.id, otaName: ota.name });
+      }
+    });
+  });
+
+  // Check Special AM Rule
+  if (isAM && config.special.otId && config.special.otaId) {
+    const spSlots = schedule.AM[config.special.otaId] || [];
+    const reqStart = toMins(config.special.minStart);
+    const reqEnd = toMins(config.special.end);
+    const matched = spSlots.some(s => s.otId === config.special.otId && s.start <= reqStart && s.end >= reqEnd);
+    if (!matched) {
+      alerts.push(`Special pairing (${getOtName(config.special.otId)} with ${config.otas.find(o=>o.id===config.special.otaId)?.name} covering ${config.special.minStart}-${config.special.end}) is not satisfied.`);
+    }
   }
 
-  function formatSessionText(session) {
+  let summaryHtml = '<div class="ot-summary">';
+  let minsList = [];
+  activeOTs.forEach(o => {
+    const st = otStats[o.id];
+    minsList.push(st.mins);
+    if (st.intervals.length === 0) alerts.push(`${o.name} has no OTA allocated.`);
+    if (st.intervals.length > maxOtSlots) alerts.push(`${o.name} has ${st.intervals.length} slots (max ${maxOtSlots} in ${session}).`);
+
+    st.intervals.sort((a, b) => a.start - b.start);
+    for (let i = 0; i < st.intervals.length - 1; i++) {
+      if (st.intervals[i].end > st.intervals[i+1].start) {
+        alerts.push(`${o.name} has overlapping OTAs.`);
+      }
+      if (st.intervals[i].end === st.intervals[i+1].start && st.intervals[i].otaId !== st.intervals[i+1].otaId) {
+        alerts.push(`${o.name} has 2 different OTAs consecutively (${st.intervals[i].otaName} -> ${st.intervals[i+1].otaName}).`);
+      }
+    }
+
+    summaryHtml += `<div class="ot-pill" style="border-left:4px solid ${getOtColor(o.id)};">
+      <strong>${o.name}</strong>: ${st.mins} mins (${st.intervals.length} slot${st.intervals.length!==1?'s':''})
+    </div>`;
+  });
+  summaryHtml += '</div>';
+
+  if (minsList.length > 1) {
+    const diff = Math.max(...minsList) - Math.min(...minsList);
+    if (diff > 30) alerts.push(`Time difference between OTs is ${diff} mins (exceeds 30 mins limit).`);
+  }
+
+  document.getElementById(`${session.toLowerCase()}-summary`).innerHTML = summaryHtml;
+  document.getElementById(`${session.toLowerCase()}-alerts`).innerHTML = alerts.length > 0
+    ? `<div class="alert-box"><strong>Rule Warnings:</strong><ul style="margin:4px 0 0 18px; padding:0;">${alerts.map(a=>`<li>${a}</li>`).join('')}</ul></div>`
+    : `<div class="alert-box ok">All ${session} rules satisfied (Diff: ${minsList.length > 1 ? Math.max(...minsList) - Math.min(...minsList) : 0} mins).</div>`;
+}
+
+// --- EXPORT TEXT ---
+function renderExport() {
+  let lines = [];
+
+  ['AM', 'PM'].forEach(session => {
     const isAM = session === 'AM';
-    const lines = [];
+    const activeOTAs = config.otas.filter(o => isAM ? o.am : o.pm);
+    if (activeOTAs.length === 0) return;
 
-    state.otas.forEach(ota => {
-      const isActive = isAM ? ota.am : ota.pm;
-      if (!isActive) return;
-
-      const sessionSlots = state.schedule[session]
-        .filter(s => s.otaId === ota.id)
-        .sort((a, b) => a.start - b.start);
-
-      if (sessionSlots.length === 0) return;
-
+    lines.push(`=== ${session} ===`);
+    activeOTAs.forEach(ota => {
+      const slots = schedule[session][ota.id] || [];
+      if (slots.length === 0) return;
       lines.push(`${ota.name}:`);
-      sessionSlots.forEach(slot => {
-        const ot = state.ots.find(o => o.id === slot.otId);
-        const otName = ot ? ot.name : 'Unknown';
-        lines.push(`${otName} ${minToTime(slot.start)}-${minToTime(slot.end)}`);
+      slots.forEach(s => {
+        lines.push(`${getOtName(s.otId)} ${fromMins(s.start)}-${fromMins(s.end)}`);
       });
       lines.push('');
     });
+  });
 
-    return lines.join('\n').trim();
-  }
+  document.getElementById('export-box').value = lines.join('\n').trim();
+}
 
-  function renderExportText() {
-    document.getElementById('export-textarea-am').value = formatSessionText('AM');
-    document.getElementById('export-textarea-pm').value = formatSessionText('PM');
-  }
+function copyExport() {
+  const box = document.getElementById('export-box');
+  box.select();
+  document.execCommand('copy');
+  navigator.clipboard?.writeText(box.value);
+  alert('Copied AM & PM schedule to clipboard!');
+}
 
-  function copySessionText(session) {
-    const textarea = document.getElementById(`export-textarea-${session.toLowerCase()}`);
-    textarea.select();
-    textarea.setSelectionRange(0, 99999);
-    navigator.clipboard.writeText(textarea.value).then(() => {
-      showToast(`Copied ${session} schedule to clipboard!`);
-    });
-  }
-
-  function copyCombinedText() {
-    const amText = formatSessionText('AM');
-    const pmText = formatSessionText('PM');
-    const combined = `AM\n${amText}\n\nPM\n${pmText}`.trim();
-    navigator.clipboard.writeText(combined).then(() => {
-      showToast('Copied separated AM & PM schedules to clipboard!');
-    });
-  }
-
-  function renderAllSchedules() {
-    renderSessionUI('AM');
-    renderSessionUI('PM');
-    renderExportText();
-  }
-
-  // --- INIT ---
-  loadInitialState();
-  renderConfig();
-  autoGenerateAll();
+// Initialize
+renderConfig();
+generateAll();
 </script>
-
 </body>
 </html>
