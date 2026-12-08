@@ -110,7 +110,7 @@
     .btn-danger-outline:hover { background: var(--danger-bg); }
 
     .container {
-      max-width: 1400px;
+      max-width: 1440px;
       margin: 1.5rem auto;
       padding: 0 1.25rem;
       display: grid;
@@ -143,11 +143,13 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
     }
 
     .card h3 {
-      margin: 0.9rem 0 0.45rem;
-      font-size: 0.88rem;
+      margin: 1.1rem 0 0.5rem;
+      font-size: 0.85rem;
       text-transform: uppercase;
       letter-spacing: 0.03em;
       color: var(--muted);
@@ -155,7 +157,7 @@
 
     .staff-row {
       display: grid;
-      grid-template-columns: 1fr auto auto auto;
+      grid-template-columns: 14px 1fr auto auto auto;
       gap: 0.45rem;
       align-items: center;
       padding: 0.45rem;
@@ -163,6 +165,14 @@
       border-radius: 6px;
       margin-bottom: 0.45rem;
       background: #fafafa;
+    }
+
+    .color-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
     }
 
     .ota-row {
@@ -247,6 +257,151 @@
       color: var(--muted);
     }
 
+    /* Colourful Visual Timeline */
+    .timeline-wrapper {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .timeline-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .timeline-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .timeline-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: white;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    .timeline-axis {
+      display: grid;
+      grid-template-columns: 95px 1fr;
+      gap: 0.75rem;
+      margin-bottom: 0.35rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timeline-ticks {
+      position: relative;
+      height: 18px;
+    }
+
+    .timeline-tick-label {
+      position: absolute;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+
+    .timeline-tick-label:first-child {
+      transform: translateX(0);
+    }
+
+    .timeline-tick-label:last-child {
+      transform: translateX(-100%);
+    }
+
+    .timeline-row {
+      display: grid;
+      grid-template-columns: 95px 1fr;
+      gap: 0.75rem;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .timeline-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .timeline-ota-name {
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .timeline-track {
+      position: relative;
+      height: 36px;
+      background: repeating-linear-gradient(
+        to right,
+        #e2e8f0 0px,
+        #e2e8f0 1px,
+        #f1f5f9 1px,
+        #f1f5f9 100%
+      );
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .timeline-gridline {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: rgba(148, 163, 184, 0.35);
+      pointer-events: none;
+    }
+
+    .timeline-block {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      border-radius: 5px;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 0 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      line-height: 1.15;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.18);
+      border: 1px solid rgba(255,255,255,0.45);
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      transition: left 0.1s ease, width 0.1s ease;
+    }
+
+    .timeline-block span.sub-time {
+      font-size: 0.65rem;
+      font-weight: 500;
+      opacity: 0.92;
+    }
+
     /* Schedule Display */
     .session-header {
       display: flex;
@@ -259,7 +414,7 @@
 
     .ota-schedule-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
       gap: 1rem;
     }
 
@@ -297,15 +452,10 @@
     .slot-item {
       background: white;
       border: 1px solid #cbd5e1;
-      border-left: 4px solid var(--primary);
+      border-left-width: 5px;
       border-radius: 6px;
       padding: 0.65rem;
       margin-bottom: 0.65rem;
-    }
-
-    .slot-item.special-rule {
-      border-left-color: var(--secondary);
-      background: #f8faff;
     }
 
     .slot-top {
@@ -318,7 +468,7 @@
 
     .slot-time-display {
       font-weight: 700;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-variant-numeric: tabular-nums;
       color: var(--text);
     }
@@ -350,11 +500,12 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 0.65rem;
-      margin-top: 0.75rem;
+      margin-top: 0.5rem;
     }
 
     .ot-stat-box {
       border: 1px solid var(--border);
+      border-left-width: 4px;
       border-radius: 6px;
       padding: 0.55rem 0.75rem;
       background: #f8fafc;
@@ -398,9 +549,40 @@
       border: 1px solid #fecaca;
     }
 
+    /* Separated Export Grid */
+    .export-split-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    @media (max-width: 768px) {
+      .export-split-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .export-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .export-panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .export-panel-title {
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--primary);
+    }
+
     textarea.export-box {
       width: 100%;
-      min-height: 190px;
+      min-height: 210px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 0.88rem;
       padding: 0.75rem;
@@ -434,8 +616,8 @@
     }
 
     .btn-sm {
-      padding: 0.25rem 0.5rem;
-      font-size: 0.75rem;
+      padding: 0.28rem 0.6rem;
+      font-size: 0.76rem;
     }
   </style>
 </head>
@@ -514,6 +696,7 @@
         <button class="btn-primary btn-sm" onclick="generateSession('AM')">Re-Balance AM</button>
       </div>
       <div id="am-validation"></div>
+      <div id="am-timeline"></div>
       <div id="am-schedule-grid" class="ota-schedule-grid"></div>
       <h3>AM OT Equalization Summary (Max 2 slots/OT &bull; Diff &le; 30m)</h3>
       <div id="am-ot-summary" class="ot-summary-grid"></div>
@@ -526,21 +709,37 @@
         <button class="btn-primary btn-sm" onclick="generateSession('PM')">Re-Balance PM</button>
       </div>
       <div id="pm-validation"></div>
+      <div id="pm-timeline"></div>
       <div id="pm-schedule-grid" class="ota-schedule-grid"></div>
       <h3>PM OT Equalization Summary (Max 1 slot/OT &bull; Diff &le; 30m)</h3>
       <div id="pm-ot-summary" class="ot-summary-grid"></div>
     </div>
 
-    <!-- TEXT EXPORT -->
+    <!-- SEPARATED TEXT EXPORT -->
     <div class="card">
       <h2>
-        <span>Copy Schedule (Text Format)</span>
-        <button class="btn-secondary btn-sm" onclick="copyExportText()">&#128203; Copy to Clipboard</button>
+        <span>Copy Schedule Result (AM &amp; PM Separated)</span>
+        <button class="btn-secondary btn-sm" onclick="copyCombinedText()">&#128203; Copy Both (AM + PM)</button>
       </h2>
-      <p style="font-size:0.8rem;color:var(--muted);margin:0 0 0.5rem;">
-        Combined AM &amp; PM schedule formatted cleanly without total minutes:
+      <p style="font-size:0.8rem;color:var(--muted);margin:0 0 0.75rem;">
+        AM and PM results are separated below without total minutes:
       </p>
-      <textarea id="export-textarea" class="export-box" readonly></textarea>
+      <div class="export-split-grid">
+        <div class="export-panel">
+          <div class="export-panel-header">
+            <span class="export-panel-title">AM Session Result</span>
+            <button class="btn-outline btn-sm" onclick="copySessionText('AM')">&#128203; Copy AM</button>
+          </div>
+          <textarea id="export-textarea-am" class="export-box" readonly></textarea>
+        </div>
+        <div class="export-panel">
+          <div class="export-panel-header">
+            <span class="export-panel-title">PM Session Result</span>
+            <button class="btn-outline btn-sm" onclick="copySessionText('PM')">&#128203; Copy PM</button>
+          </div>
+          <textarea id="export-textarea-pm" class="export-box" readonly></textarea>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -548,6 +747,26 @@
 <div id="toast" class="toast"></div>
 
 <script>
+  // --- DISTINCT COLOUR PALETTE FOR OTs ---
+  const OT_COLORS = [
+    '#0284c7', // Sky Blue
+    '#7c3aed', // Vivid Violet
+    '#d97706', // Warm Amber
+    '#059669', // Emerald Green
+    '#e11d48', // Rose Red
+    '#0891b2', // Cyan
+    '#4f46e5', // Indigo
+    '#c026d3', // Fuchsia
+    '#65a30d', // Lime Green
+    '#ea580c'  // Burnt Orange
+  ];
+
+  function getOTColor(otId) {
+    const idx = state.ots.findIndex(o => o.id === otId);
+    if (idx === -1) return '#475569';
+    return OT_COLORS[idx % OT_COLORS.length];
+  }
+
   // --- TIME UTILITIES (Minutes from 00:00, 15-min intervals) ---
   function timeToMin(str) {
     const [h, m] = str.split(':').map(Number);
@@ -594,14 +813,14 @@
     }
   };
 
-  const STORAGE_KEY = 'ot_ota_scheduler_defaults_v1';
+  const STORAGE_KEY = 'ot_ota_scheduler_defaults_v2';
 
   let state = {
     ots: [],
     otas: [],
     specialRule: {},
     schedule: {
-      AM: [], // Array of { id, otaId, otId, start, end, lockedRule }
+      AM: [],
       PM: []
     }
   };
@@ -661,10 +880,11 @@
   }
 
   function renderConfig() {
-    // Render OTs
+    // Render OTs with colour indicator
     const otList = document.getElementById('ot-list');
     otList.innerHTML = state.ots.map((ot, idx) => `
       <div class="staff-row">
+        <span class="color-dot" style="background:${OT_COLORS[idx % OT_COLORS.length]}"></span>
         <input type="text" value="${ot.name}" onchange="updateOT(${idx}, 'name', this.value)" placeholder="OT Name" />
         <label class="checkbox-pill">
           <input type="checkbox" ${ot.am ? 'checked' : ''} onchange="updateOT(${idx}, 'am', this.checked)" /> AM
@@ -809,7 +1029,6 @@
     const maxSlotsPerOT = isAM ? 2 : 1;
     const maxSlotsPerOTA = activeOTs.length;
 
-    // Build timeline intervals for each OTA
     const otaWindows = activeOTAs.map(ota => {
       const start = timeToMin(isAM ? ota.amStart : ota.pmStart);
       const end = timeToMin(isAM ? ota.amEnd : ota.pmEnd);
@@ -821,15 +1040,12 @@
       };
     });
 
-    // Determine target equalized minutes per OT
     const totalOtaMinutes = otaWindows.reduce((sum, w) => sum + (w.end - w.start), 0);
     const idealPerOT = totalOtaMinutes / activeOTs.length;
 
-    // Construct candidate partition for each OTA
     let bestSlots = null;
     let bestScore = Infinity;
 
-    // Run randomized + greedy search iterations to find an optimal valid schedule
     for (let attempt = 0; attempt < 250; attempt++) {
       const candidate = buildCandidateSchedule(
         session,
@@ -843,7 +1059,7 @@
       if (candidate && candidate.score < bestScore) {
         bestScore = candidate.score;
         bestSlots = candidate.slots;
-        if (bestScore === 0) break; // Perfect equalization & zero violations
+        if (bestScore === 0) break;
       }
     }
 
@@ -869,7 +1085,6 @@
       activeOTs.some(o => o.id === rule.otId) &&
       otaWindows.some(w => w.otaId === rule.otaId);
 
-    // Step 1: Pre-allocate special AM ending rule if enabled
     const remainingOtaWindows = otaWindows.map(w => ({ ...w, endSlot: null }));
 
     if (hasSpecialRule) {
@@ -877,8 +1092,7 @@
       const ruleMinStart = timeToMin(rule.minStart);
       const ruleEnd = Math.min(targetWin.end, timeToMin(rule.end));
 
-      // Allow rule slot to start at ruleMinStart, or 15-30m earlier if needed for equalization
-      const extraSteps = seed % 3; // 0, 15, or 30 mins earlier
+      const extraSteps = seed % 3;
       const chosenStart = Math.max(targetWin.start + 15, ruleMinStart - extraSteps * 15);
 
       if (chosenStart < ruleEnd) {
@@ -890,7 +1104,7 @@
           end: ruleEnd,
           lockedRule: true
         };
-        targetWin.end = chosenStart; // Remaining continuous window before the ending rule slot
+        targetWin.end = chosenStart;
 
         otMinutes[rule.otId] += (ruleEnd - chosenStart);
         otSlotCount[rule.otId] += 1;
@@ -898,13 +1112,11 @@
       }
     }
 
-    // Order OTAs: process shorter or constrained windows first, with slight shuffle on retries
     const orderedWindows = [...remainingOtaWindows];
     if (seed > 0) {
       orderedWindows.sort(() => Math.random() - 0.5);
     }
 
-    // Step 2: Partition each OTA's continuous window into 1..maxSlotsPerOTA contiguous sub-slots
     for (const win of orderedWindows) {
       const totalDur = win.end - win.start;
       if (totalDur <= 0) {
@@ -912,13 +1124,11 @@
         continue;
       }
 
-      // Decide how many contiguous blocks to split this OTA's window into
       const maxPossibleBlocks = Math.min(
         maxSlotsPerOTA - (win.endSlot ? 1 : 0),
         Math.floor(totalDur / 30) || 1
       );
 
-      // Prefer 2 blocks in AM if window >= 120 mins, 1 block in PM if window <= 90 mins
       let numBlocks = 1;
       if (maxPossibleBlocks >= 2) {
         if (isAM && totalDur >= 105) {
@@ -929,7 +1139,6 @@
       }
       numBlocks = Math.max(1, Math.min(numBlocks, maxPossibleBlocks));
 
-      // Generate split points on 15-minute boundaries
       const splitPoints = [win.start];
       if (numBlocks > 1) {
         const baseChunk = Math.floor((totalDur / numBlocks) / 15) * 15;
@@ -951,13 +1160,10 @@
         const sEnd = splitPoints[i + 1];
         const dur = sEnd - sStart;
 
-        // Pick best eligible OT (least current minutes, < maxSlotsPerOT, no time overlap)
         const candidates = activeOTs.filter(ot => {
           if (otSlotCount[ot.id] >= maxSlotsPerOT) return false;
-          // Cannot be same OT as immediately previous slot of same OTA
           if (otaSlots.length > 0 && otaSlots[otaSlots.length - 1].otId === ot.id) return false;
           if (i === splitPoints.length - 2 && win.endSlot && win.endSlot.otId === ot.id) return false;
-          // Check overlap with existing OTA assignments on this OT
           const overlaps = otBusyIntervals[ot.id].some(([bStart, bEnd]) =>
             Math.max(sStart, bStart) < Math.min(sEnd, bEnd)
           );
@@ -965,7 +1171,7 @@
         });
 
         if (candidates.length === 0) {
-          return null; // Invalid partition, retry
+          return null;
         }
 
         candidates.sort((a, b) => {
@@ -993,7 +1199,6 @@
       if (win.endSlot) slots.push(win.endSlot);
     }
 
-    // Evaluate candidate score (lower is better; 0 = satisfies every hard & soft constraint)
     const minsArray = activeOTs.map(ot => otMinutes[ot.id]);
     const minM = Math.min(...minsArray);
     const maxM = Math.max(...minsArray);
@@ -1003,7 +1208,7 @@
     let score = 0;
     if (unallocatedOTs > 0) score += unallocatedOTs * 10000;
     if (spread > 30) score += (spread - 30) * 100;
-    score += spread; // Prefer tightest possible spread even under 30 mins
+    score += spread;
 
     return { slots, score };
   }
@@ -1020,7 +1225,6 @@
     const otaMin = timeToMin(session === 'AM' ? ota.amStart : ota.pmStart);
     const otaMax = timeToMin(session === 'AM' ? ota.amEnd : ota.pmEnd);
 
-    // Find adjacent slots for the same OTA to keep OTA continuous (no free gap)
     const otaSlots = list.filter(s => s.otaId === slot.otaId).sort((a, b) => a.start - b.start);
     const pos = otaSlots.findIndex(s => s.id === slotId);
 
@@ -1030,7 +1234,7 @@
       const clamped = Math.max(minAllowed, Math.min(maxAllowed, val));
       slot.start = clamped;
       if (pos > 0) {
-        otaSlots[pos - 1].end = clamped; // Automatically snaps previous slot end so OTA is never free
+        otaSlots[pos - 1].end = clamped;
       }
     } else {
       const minAllowed = slot.start + 15;
@@ -1038,7 +1242,7 @@
       const clamped = Math.max(minAllowed, Math.min(maxAllowed, val));
       slot.end = clamped;
       if (pos < otaSlots.length - 1) {
-        otaSlots[pos + 1].start = clamped; // Automatically snaps next slot start so OTA is never free
+        otaSlots[pos + 1].start = clamped;
       }
     }
 
@@ -1058,7 +1262,6 @@
     const otaSlots = list.filter(s => s.otaId === otaId).sort((a, b) => a.start - b.start);
     if (otaSlots.length === 0) return;
 
-    // Split the longest slot of this OTA in half (on 15m boundary)
     let longest = otaSlots[0];
     otaSlots.forEach(s => {
       if ((s.end - s.start) > (longest.end - longest.start)) longest = s;
@@ -1117,7 +1320,6 @@
     const maxSlotsPerOT = isAM ? 2 : 1;
     const maxSlotsPerOTA = activeOTs.length;
 
-    // 1. Check OT rules
     const otTotals = {};
     activeOTs.forEach(ot => {
       const mySlots = slots.filter(s => s.otId === ot.id).sort((a, b) => a.start - b.start);
@@ -1131,7 +1333,6 @@
         warnings.push(`${ot.name} has ${mySlots.length} slots in ${session} (maximum allowed is ${maxSlotsPerOT}).`);
       }
 
-      // Check simultaneous OTA overlap on same OT
       for (let i = 0; i < mySlots.length; i++) {
         for (let j = i + 1; j < mySlots.length; j++) {
           if (Math.max(mySlots[i].start, mySlots[j].start) < Math.min(mySlots[i].end, mySlots[j].end)) {
@@ -1141,7 +1342,6 @@
       }
     });
 
-    // 2. Check Equalization (<= 30 mins difference)
     const totalsArr = Object.values(otTotals).map(x => x.mins);
     if (totalsArr.length > 1) {
       const diff = Math.max(...totalsArr) - Math.min(...totalsArr);
@@ -1150,7 +1350,6 @@
       }
     }
 
-    // 3. Check OTA continuous coverage & max slot count
     activeOTAs.forEach(ota => {
       const winStart = timeToMin(isAM ? ota.amStart : ota.pmStart);
       const winEnd = timeToMin(isAM ? ota.amEnd : ota.pmEnd);
@@ -1170,7 +1369,6 @@
       }
     });
 
-    // 4. Check AM Special Ending Rule
     if (isAM && state.specialRule.enabled) {
       const r = state.specialRule;
       const ota = state.otas.find(o => o.id === r.otaId);
@@ -1188,6 +1386,100 @@
     }
 
     return { warnings, otTotals };
+  }
+
+  function renderTimeline(session, activeOTs, activeOTAs, slots) {
+    const container = document.getElementById(`${session.toLowerCase()}-timeline`);
+    if (activeOTAs.length === 0 || activeOTs.length === 0) {
+      container.innerHTML = '';
+      return;
+    }
+
+    const isAM = session === 'AM';
+    // Find overall earliest start and latest end across active OTAs for this session
+    let minTime = Infinity;
+    let maxTime = -Infinity;
+    activeOTAs.forEach(ota => {
+      const s = timeToMin(isAM ? ota.amStart : ota.pmStart);
+      const e = timeToMin(isAM ? ota.amEnd : ota.pmEnd);
+      if (s < minTime) minTime = s;
+      if (e > maxTime) maxTime = e;
+    });
+
+    const totalSpan = Math.max(15, maxTime - minTime);
+
+    // Generate tick marks every 15 or 30 mins
+    const step = totalSpan > 180 ? 30 : 15;
+    const ticks = [];
+    for (let t = minTime; t <= maxTime; t += step) {
+      const pct = ((t - minTime) / totalSpan) * 100;
+      ticks.push({ time: minToTime(t), pct });
+    }
+    if (ticks[ticks.length - 1].time !== minToTime(maxTime)) {
+      ticks.push({ time: minToTime(maxTime), pct: 100 });
+    }
+
+    // Build gridlines every 15 mins
+    const gridlines = [];
+    for (let t = minTime + 15; t < maxTime; t += 15) {
+      const pct = ((t - minTime) / totalSpan) * 100;
+      gridlines.push(`<div class="timeline-gridline" style="left:${pct}%"></div>`);
+    }
+
+    // Legend for OTs
+    const legendHTML = activeOTs.map(ot => `
+      <span class="legend-item">
+        <span class="color-dot" style="background:${getOTColor(ot.id)}"></span>
+        ${ot.name}
+      </span>
+    `).join('');
+
+    // Rows per OTA
+    const rowsHTML = activeOTAs.map(ota => {
+      const otaSlots = slots.filter(s => s.otaId === ota.id).sort((a, b) => a.start - b.start);
+      const blocksHTML = otaSlots.map(slot => {
+        const ot = state.ots.find(o => o.id === slot.otId);
+        const otName = ot ? ot.name : 'OT';
+        const color = getOTColor(slot.otId);
+        const leftPct = ((slot.start - minTime) / totalSpan) * 100;
+        const widthPct = ((slot.end - slot.start) / totalSpan) * 100;
+
+        return `
+          <div class="timeline-block"
+               style="left:${leftPct}%; width:${widthPct}%; background:${color};"
+               title="${ota.name} &rarr; ${otName} (${minToTime(slot.start)}-${minToTime(slot.end)})">
+            <span>${otName}</span>
+            <span class="sub-time">${minToTime(slot.start)}-${minToTime(slot.end)}</span>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="timeline-row">
+          <div class="timeline-ota-name" title="${ota.name}">${ota.name}</div>
+          <div class="timeline-track">
+            ${gridlines.join('')}
+            ${blocksHTML}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div class="timeline-wrapper">
+        <div class="timeline-header-row">
+          <span class="timeline-title">${session} Visual OTA Timeline (${minToTime(minTime)} &ndash; ${minToTime(maxTime)})</span>
+          <div class="timeline-legend">${legendHTML}</div>
+        </div>
+        <div class="timeline-axis">
+          <div>Assistant</div>
+          <div class="timeline-ticks">
+            ${ticks.map(tk => `<span class="timeline-tick-label" style="left:${tk.pct}%">${tk.time}</span>`).join('')}
+          </div>
+        </div>
+        ${rowsHTML}
+      </div>
+    `;
   }
 
   function renderSessionUI(session) {
@@ -1213,6 +1505,9 @@
       </div>`;
     }
 
+    // Colourful Timeline
+    renderTimeline(session, activeOTs, activeOTAs, slots);
+
     // OTA Cards with 15-min Sliders
     const gridEl = document.getElementById(`${session.toLowerCase()}-schedule-grid`);
     gridEl.innerHTML = activeOTAs.map(ota => {
@@ -1229,14 +1524,11 @@
               ${otaSlots.length < activeOTs.length ? `<button class="btn-outline btn-sm" onclick="addSlotToOTA('${session}', '${ota.id}')" title="Split into another slot">+ Split</button>` : ''}
             </div>
           </div>
-          ${otaSlots.map((slot, sIdx) => {
-            const isRuleMatch = isAM && state.specialRule.enabled &&
-              slot.otaId === state.specialRule.otaId &&
-              slot.otId === state.specialRule.otId &&
-              sIdx === otaSlots.length - 1;
+          ${otaSlots.map((slot) => {
+            const slotColor = getOTColor(slot.otId);
 
             return `
-              <div class="slot-item ${isRuleMatch ? 'special-rule' : ''}">
+              <div class="slot-item" style="border-left-color:${slotColor}">
                 <div class="slot-top">
                   <select style="max-width:130px;font-weight:600;" onchange="onSlotOTChange('${session}', '${slot.id}', this.value)">
                     ${activeOTs.map(ot => `<option value="${ot.id}" ${ot.id === slot.otId ? 'selected' : ''}>${ot.name}</option>`).join('')}
@@ -1269,51 +1561,62 @@
     const sumEl = document.getElementById(`${session.toLowerCase()}-ot-summary`);
     sumEl.innerHTML = activeOTs.map(ot => {
       const info = otTotals[ot.id] || { mins: 0, count: 0 };
+      const otColor = getOTColor(ot.id);
       return `
-        <div class="ot-stat-box">
-          <div class="ot-stat-name">${ot.name}</div>
+        <div class="ot-stat-box" style="border-left-color:${otColor}">
+          <div class="ot-stat-name" style="color:${otColor}">${ot.name}</div>
           <div class="ot-stat-detail">${info.mins} mins &bull; ${info.count} slot${info.count === 1 ? '' : 's'}</div>
         </div>
       `;
     }).join('');
   }
 
-  function renderExportText() {
-    // Combine AM and PM per OTA in requested format:
-    // OTA:
-    // OT1 09:45-10:45
-    // OT2 10:45-12:30
+  function formatSessionText(session) {
+    const isAM = session === 'AM';
     const lines = [];
 
     state.otas.forEach(ota => {
-      const amSlots = ota.am
-        ? state.schedule.AM.filter(s => s.otaId === ota.id).sort((a, b) => a.start - b.start)
-        : [];
-      const pmSlots = ota.pm
-        ? state.schedule.PM.filter(s => s.otaId === ota.id).sort((a, b) => a.start - b.start)
-        : [];
+      const isActive = isAM ? ota.am : ota.pm;
+      if (!isActive) return;
 
-      const combined = [...amSlots, ...pmSlots];
-      if (combined.length === 0) return;
+      const sessionSlots = state.schedule[session]
+        .filter(s => s.otaId === ota.id)
+        .sort((a, b) => a.start - b.start);
+
+      if (sessionSlots.length === 0) return;
 
       lines.push(`${ota.name}:`);
-      combined.forEach(slot => {
+      sessionSlots.forEach(slot => {
         const ot = state.ots.find(o => o.id === slot.otId);
         const otName = ot ? ot.name : 'Unknown';
         lines.push(`${otName} ${minToTime(slot.start)}-${minToTime(slot.end)}`);
       });
-      lines.push(''); // Blank line between OTAs for readability
+      lines.push('');
     });
 
-    document.getElementById('export-textarea').value = lines.join('\n').trim();
+    return lines.join('\n').trim();
   }
 
-  function copyExportText() {
-    const textarea = document.getElementById('export-textarea');
+  function renderExportText() {
+    document.getElementById('export-textarea-am').value = formatSessionText('AM');
+    document.getElementById('export-textarea-pm').value = formatSessionText('PM');
+  }
+
+  function copySessionText(session) {
+    const textarea = document.getElementById(`export-textarea-${session.toLowerCase()}`);
     textarea.select();
     textarea.setSelectionRange(0, 99999);
     navigator.clipboard.writeText(textarea.value).then(() => {
-      showToast('Copied AM & PM schedule to clipboard!');
+      showToast(`Copied ${session} schedule to clipboard!`);
+    });
+  }
+
+  function copyCombinedText() {
+    const amText = formatSessionText('AM');
+    const pmText = formatSessionText('PM');
+    const combined = `AM\n${amText}\n\nPM\n${pmText}`.trim();
+    navigator.clipboard.writeText(combined).then(() => {
+      showToast('Copied separated AM & PM schedules to clipboard!');
     });
   }
 
