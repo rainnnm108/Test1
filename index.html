@@ -353,13 +353,7 @@
     .timeline-track {
       position: relative;
       height: 36px;
-      background: repeating-linear-gradient(
-        to right,
-        #e2e8f0 0px,
-        #e2e8f0 1px,
-        #f1f5f9 1px,
-        #f1f5f9 100%
-      );
+      background: #f1f5f9;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
       overflow: hidden;
@@ -626,7 +620,7 @@
 <header>
   <div>
     <h1>OT &amp; OTA Session Scheduler</h1>
-    <p>15-minute interval allocation &bull; Continuous OTA coverage &bull; Equalized OT support</p>
+    <p>15-minute intervals &bull; Zero assistant idle time &bull; Non-consecutive OT slots &bull; Equalized OT support</p>
   </div>
   <div class="header-actions">
     <button class="btn-white" onclick="autoGenerateAll()">&#9881; Auto-Generate Schedule</button>
@@ -698,7 +692,7 @@
       <div id="am-validation"></div>
       <div id="am-timeline"></div>
       <div id="am-schedule-grid" class="ota-schedule-grid"></div>
-      <h3>AM OT Equalization Summary (Max 2 slots/OT &bull; Diff &le; 30m)</h3>
+      <h3>AM OT Equalization Summary (Max 2 slots/OT &bull; Non-consecutive &bull; Diff &le; 30m)</h3>
       <div id="am-ot-summary" class="ot-summary-grid"></div>
     </div>
 
@@ -711,7 +705,7 @@
       <div id="pm-validation"></div>
       <div id="pm-timeline"></div>
       <div id="pm-schedule-grid" class="ota-schedule-grid"></div>
-      <h3>PM OT Equalization Summary (Max 1 slot/OT &bull; Diff &le; 30m)</h3>
+      <h3>PM OT Equalization Summary (Max 1 slot/OT &bull; Non-consecutive &bull; Diff &le; 30m)</h3>
       <div id="pm-ot-summary" class="ot-summary-grid"></div>
     </div>
 
@@ -813,7 +807,7 @@
     }
   };
 
-  const STORAGE_KEY = 'ot_ota_scheduler_defaults_v2';
+  const STORAGE_KEY = 'ot_ota_scheduler_defaults_v3';
 
   let state = {
     ots: [],
@@ -880,7 +874,6 @@
   }
 
   function renderConfig() {
-    // Render OTs with colour indicator
     const otList = document.getElementById('ot-list');
     otList.innerHTML = state.ots.map((ot, idx) => `
       <div class="staff-row">
@@ -896,7 +889,6 @@
       </div>
     `).join('');
 
-    // Render OTAs
     const otaList = document.getElementById('ota-list');
     otaList.innerHTML = state.otas.map((ota, idx) => `
       <div class="ota-row">
@@ -927,7 +919,6 @@
       </div>
     `).join('');
 
-    // Render Special Rule Dropdowns
     document.getElementById('rule-enabled').checked = state.specialRule.enabled;
 
     const ruleOtSel = document.getElementById('rule-ot');
@@ -1046,7 +1037,7 @@
     let bestSlots = null;
     let bestScore = Infinity;
 
-    for (let attempt = 0; attempt < 250; attempt++) {
+    for (let attempt = 0; attempt < 600; attempt++) {
       const candidate = buildCandidateSchedule(
         session,
         activeOTs,
@@ -1072,7 +1063,7 @@
     const slots = [];
     const otMinutes = {};
     const otSlotCount = {};
-    const otBusyIntervals = {};
+    const otBusyIntervals = {}; // Array of [start, end, otaId]
 
     activeOTs.forEach(ot => {
       otMinutes[ot.id] = 0;
@@ -1108,7 +1099,7 @@
 
         otMinutes[rule.otId] += (ruleEnd - chosenStart);
         otSlotCount[rule.otId] += 1;
-        otBusyIntervals[rule.otId].push([chosenStart, ruleEnd]);
+        otBusyIntervals[rule.otId].push([chosenStart, ruleEnd, targetWin.otaId]);
       }
     }
 
@@ -1164,17 +1155,30 @@
           if (otSlotCount[ot.id] >= maxSlotsPerOT) return false;
           if (otaSlots.length > 0 && otaSlots[otaSlots.length - 1].otId === ot.id) return false;
           if (i === splitPoints.length - 2 && win.endSlot && win.endSlot.otId === ot.id) return false;
-          const overlaps = otBusyIntervals[ot.id].some(([bStart, bEnd]) =>
-            Math.max(sStart, bStart) < Math.min(sEnd, bEnd)
-          );
-          return !overlaps;
+
+          // Check overlap AND disallow consecutive (back-to-back) slots with a different OTA
+          const invalidInterval = otBusyIntervals[ot.id].some(([bStart, bEnd, bOtaId]) => {
+            const overlaps = Math.max(sStart, bStart) < Math.min(sEnd, bEnd);
+            if (overlaps) return true;
+            // Disallow consecutive slots (bEnd === sStart or sEnd === bStart) if different OTA
+            const isConsecutive = (bEnd === sStart || sEnd === bStart);
+            if (isConsecutive && bOtaId !== win.otaId) return true;
+            return false;
+          });
+
+          return !invalidInterval;
         });
 
         if (candidates.length === 0) {
           return null;
         }
 
+        // Prioritize unallocated active OTs first so every active OT gets at least 1 slot,
+        // then balance by lowest total minutes
         candidates.sort((a, b) => {
+          const aZero = otSlotCount[a.id] === 0 ? 0 : 1;
+          const bZero = otSlotCount[b.id] === 0 ? 0 : 1;
+          if (aZero !== bZero) return aZero - bZero;
           const diff = otMinutes[a.id] - otMinutes[b.id];
           return diff !== 0 ? diff : (Math.random() - 0.5);
         });
@@ -1192,7 +1196,7 @@
         otaSlots.push(slotObj);
         otMinutes[chosenOT.id] += dur;
         otSlotCount[chosenOT.id] += 1;
-        otBusyIntervals[chosenOT.id].push([sStart, sEnd]);
+        otBusyIntervals[chosenOT.id].push([sStart, sEnd, win.otaId]);
       }
 
       slots.push(...otaSlots);
@@ -1335,8 +1339,14 @@
 
       for (let i = 0; i < mySlots.length; i++) {
         for (let j = i + 1; j < mySlots.length; j++) {
-          if (Math.max(mySlots[i].start, mySlots[j].start) < Math.min(mySlots[i].end, mySlots[j].end)) {
-            warnings.push(`${ot.name} has 2 OTAs assigned at the same time (${minToTime(mySlots[i].start)}-${minToTime(mySlots[i].end)} & ${minToTime(mySlots[j].start)}-${minToTime(mySlots[j].end)}).`);
+          const s1 = mySlots[i];
+          const s2 = mySlots[j];
+          if (Math.max(s1.start, s2.start) < Math.min(s1.end, s2.end)) {
+            warnings.push(`${ot.name} has 2 OTAs assigned at the same time (${minToTime(s1.start)}-${minToTime(s1.end)} & ${minToTime(s2.start)}-${minToTime(s2.end)}).`);
+          } else if (s1.end === s2.start && s1.otaId !== s2.otaId) {
+            const ota1 = state.otas.find(o => o.id === s1.otaId)?.name || 'OTA 1';
+            const ota2 = state.otas.find(o => o.id === s2.otaId)?.name || 'OTA 2';
+            warnings.push(`${ot.name} has 2 different OTAs in consecutive time slots (${ota1} ${minToTime(s1.start)}-${minToTime(s1.end)} followed immediately by ${ota2} ${minToTime(s2.start)}-${minToTime(s2.end)}).`);
           }
         }
       }
@@ -1396,7 +1406,6 @@
     }
 
     const isAM = session === 'AM';
-    // Find overall earliest start and latest end across active OTAs for this session
     let minTime = Infinity;
     let maxTime = -Infinity;
     activeOTAs.forEach(ota => {
@@ -1408,7 +1417,6 @@
 
     const totalSpan = Math.max(15, maxTime - minTime);
 
-    // Generate tick marks every 15 or 30 mins
     const step = totalSpan > 180 ? 30 : 15;
     const ticks = [];
     for (let t = minTime; t <= maxTime; t += step) {
@@ -1419,14 +1427,12 @@
       ticks.push({ time: minToTime(maxTime), pct: 100 });
     }
 
-    // Build gridlines every 15 mins
     const gridlines = [];
     for (let t = minTime + 15; t < maxTime; t += 15) {
       const pct = ((t - minTime) / totalSpan) * 100;
       gridlines.push(`<div class="timeline-gridline" style="left:${pct}%"></div>`);
     }
 
-    // Legend for OTs
     const legendHTML = activeOTs.map(ot => `
       <span class="legend-item">
         <span class="color-dot" style="background:${getOTColor(ot.id)}"></span>
@@ -1434,7 +1440,6 @@
       </span>
     `).join('');
 
-    // Rows per OTA
     const rowsHTML = activeOTAs.map(ota => {
       const otaSlots = slots.filter(s => s.otaId === ota.id).sort((a, b) => a.start - b.start);
       const blocksHTML = otaSlots.map(slot => {
@@ -1490,14 +1495,13 @@
 
     const { warnings, otTotals } = validateSession(session);
 
-    // Validation banner
     const valEl = document.getElementById(`${session.toLowerCase()}-validation`);
     if (activeOTs.length === 0 || activeOTAs.length === 0) {
       valEl.innerHTML = `<div class="status-banner status-warn">No active OTs or OTAs selected for ${session}.</div>`;
     } else if (warnings.length === 0) {
       const vals = Object.values(otTotals).map(v => v.mins);
       const spread = vals.length ? Math.max(...vals) - Math.min(...vals) : 0;
-      valEl.innerHTML = `<div class="status-banner status-ok">&#10004; All ${session} constraints satisfied! Max OT time difference: <strong>${spread} mins</strong> (&le; 30 mins). Zero assistant idle time.</div>`;
+      valEl.innerHTML = `<div class="status-banner status-ok">&#10004; All ${session} constraints satisfied! Max OT time difference: <strong>${spread} mins</strong> (&le; 30 mins). Every active OT allocated, non-consecutive slots, zero assistant idle time.</div>`;
     } else {
       valEl.innerHTML = `<div class="status-banner status-err">
         <strong>Attention Needed (${session}):</strong>
@@ -1505,10 +1509,8 @@
       </div>`;
     }
 
-    // Colourful Timeline
     renderTimeline(session, activeOTs, activeOTAs, slots);
 
-    // OTA Cards with 15-min Sliders
     const gridEl = document.getElementById(`${session.toLowerCase()}-schedule-grid`);
     gridEl.innerHTML = activeOTAs.map(ota => {
       const shiftStart = timeToMin(isAM ? ota.amStart : ota.pmStart);
@@ -1557,7 +1559,6 @@
       `;
     }).join('');
 
-    // OT Summary Boxes
     const sumEl = document.getElementById(`${session.toLowerCase()}-ot-summary`);
     sumEl.innerHTML = activeOTs.map(ot => {
       const info = otTotals[ot.id] || { mins: 0, count: 0 };
